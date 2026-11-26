@@ -27,8 +27,12 @@
       ]
     }
   ],
-  "viewports": [
-    { "id": "desktop", "label": "Desktop", "width": 1280, "height": 800 }
+  "viewport": { "id": "desktop", "label": "Desktop", "width": 1280, "height": 800 },
+  "extraTiles": [
+    {
+      "viewport": { "id": "mobile", "label": "Mobile", "width": 390, "height": 844, "isMobile": true },
+      "picks": { "persona": "free_metro", "checkout_flow": "express_sheet" }
+    }
   ],
   "flows": [
     {
