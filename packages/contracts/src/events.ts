@@ -1,6 +1,10 @@
 /**
  * Live events streamed runner -> Studio over WebSocket (one JSON message each).
- * Tiles are rendered from screenshots taken after each step (no live screencast in v1).
+ *
+ * - One runId = one flow executed across every slot, so the Studio keys tiles
+ *   by slotId alone.
+ * - Tiles are rendered from step screenshots (artifact URLs, never base64);
+ *   there is no live screencast in v1.
  */
 import type { Plan } from "./slot.js";
 import type { Failure, QuarantineStats, RunReport, SlotStatus, StepResult } from "./result.js";

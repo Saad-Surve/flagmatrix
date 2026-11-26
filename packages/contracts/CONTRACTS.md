@@ -114,8 +114,9 @@ Produced by the planner from a `Matrix`. The runner `PUT`s it to the shim before
 ## 4. Slot protocol (runner ↔ shim ↔ app)
 
 ```
-before a run   runner ── PUT /__flagmatrix/plan  (Plan) ─────────────────────▶ shim
+before a run   runner ── PUT /__flagmatrix/plan  (Plan) ─────────────────────▶ shim  (replaces plan, resets stats)
 client-side    browser ── header x-flagmatrix-slot: slot_3 ─────────────────▶ shim ─▶ Flagsmith
+                          (added by context.route(), shim origin only)
 server-side    browser ── cookie fm_slot=slot_3 ─▶ Crave server
                           Crave server ── identity "fm:slot_3:<user>" ──────▶ shim ─▶ Flagsmith
 during/after   anyone  ── GET /__flagmatrix/stats ──────────────────────────▶ shim  (ShimStats)
@@ -123,21 +124,51 @@ during/after   anyone  ── GET /__flagmatrix/stats ────────�
 
 | Constant | Value | Who uses it |
 | :--- | :--- | :--- |
-| `SLOT_HEADER` | `x-flagmatrix-slot` | Runner sets it on every request from a slot's `BrowserContext` (`extraHTTPHeaders`). |
+| `SHIM_URL_ENV` / `SHIM_URL_FLAG` | `FLAGMATRIX_SHIM_URL` / `--shim-url` | Runner, CLI and Studio find the shim with `resolveShimUrl(flag)`: flag, then env, then `DEFAULT_SHIM_URL`. |
+| `DEFAULT_SHIM_URL` | `http://localhost:4000` | |
+| `SLOT_HEADER` | `x-flagmatrix-slot` | Runner adds it **only to requests for the shim's origin**, via `context.route()`. |
 | `SLOT_COOKIE` | `fm_slot` | Runner sets it in each context; Crave's server reads it. |
+| `CORS_ALLOW_HEADERS` | `content-type, x-environment-key, x-flagmatrix-slot` | Minimum the shim allows in preflights. |
 | `SHIM_PLAN_PATH` | `/__flagmatrix/plan` | `PUT` a `Plan` to register; `DELETE` to clear. |
 | `SHIM_STATS_PATH` | `/__flagmatrix/stats` | `GET` → `ShimStats`. |
 | `SHIM_HEALTH_PATH` | `/__flagmatrix/health` | Shim liveness only, does not call Flagsmith. |
 | `UNKNOWN_SLOT_STATUS` | `409` | See fail-closed below. |
+| `EVENT_PATH_PATTERNS` | `/v1/events`, `/analytics/flags/` | `isEventRequestPath()`, used by the shim and the runner. |
+
+> **Why not `extraHTTPHeaders`?** It attaches the header to *every* request in the context, including third-party fonts and CDNs, whose CORS preflights then fail. `context.route()` scoped to the shim origin adds it only where it's understood.
+
+### One active plan
+The shim holds exactly **one** plan. `PUT /__flagmatrix/plan` replaces the previous plan and **resets `ShimStats` to zero** for the new `runId`. The runner's single-flight queue keeps runs from overlapping, including between the Studio and the CLI.
+
+### CORS
+Crave (`:3000`) and the shim (`:4000`) are different origins, and the Flagsmith JS SDK already sends a custom `X-Environment-Key` header, so the browser preflights shim requests anyway. The shim answers `OPTIONS` with:
+- `Access-Control-Allow-Origin`: the request's `Origin`
+- `Access-Control-Allow-Headers`: the request's `Access-Control-Request-Headers` (at minimum `CORS_ALLOW_HEADERS`)
+- `Access-Control-Allow-Methods: GET, POST, OPTIONS`
 
 ### What the shim does with a slot request
-1. Find the slot in the registered plan.
-2. Send the slot's `traits` to Flagsmith on a **transient** identity (`transient: true`), with a synthetic identifier.
-3. Apply `flagOverrides` to the response and strip `metadata.experiment` from overridden features.
-4. Drop event/analytics requests (`…/v1/events`, `…/analytics/flags/`) and count them.
+1. **Find the slot** in the active plan (from `SLOT_HEADER` or an `fm:<slot>:<id>` identifier). If it isn't there, fail closed (below).
+2. **Always call upstream `POST /api/v1/identities/`**, whatever the incoming request was:
+   ```json
+   { "identifier": "fm:<slot>:<uuid>", "transient": true,
+     "traits": [ { "trait_key": "plan", "trait_value": "free" }, … ] }
+   ```
+   Traits are `mergeTraits(appTraits, slot.traits)`: the app's own traits, overlaid by the persona traits. **The slot wins on conflicts.**
+   | Incoming request | Why it must be translated | Response returned to the caller |
+   | :--- | :--- | :--- |
+   | `GET /identities/?identifier=…` | GET takes no traits, so segments would never fire. | `{ flags, traits }` (same shape as GET) |
+   | `POST /identities/` | Needs the transient flag, synthetic identifier and merged traits. | `{ flags, traits }` |
+   | `GET /flags/` (no identity) | Environment flags ignore segments entirely. | **just the `flags` array**, matching what `/flags/` returns |
+3. **Apply `flagOverrides`** to the returned flags and strip `metadata.experiment` from overridden features.
+4. **Drop event/analytics requests** (`isEventRequestPath`) and count them as `eventBatchesBlocked`.
+
+Requests **without** a slot pass through to Flagsmith unchanged, so the app keeps working outside a matrix run.
 
 ### Fail closed
-A request that names a slot (header, or an `fm:<slot>:<id>` identifier) **for which no plan is registered** is rejected with `409` and is **never forwarded** to Flagsmith. Preview traffic must not reach real Flagsmith un-quarantined.
+A request that names a slot (header, or an `fm:<slot>:<id>` identifier) **not in the active plan** is rejected with `409` and is **never forwarded** to Flagsmith. Preview traffic must not reach real Flagsmith un-quarantined.
+
+### Stray events (defence in depth)
+Some SDK setups send events to a separate host (e.g. `events.api.flagsmith.com`), which the shim would never see. The runner routes every browser request matching `EVENT_PATH_PATTERNS` **on any other origin to the shim** (same path, plus `SLOT_HEADER`). That way they're counted in `eventBatchesBlocked`. Dropping them in the browser would hide them and leave the counter at 0.
 
 ### Server-side rendering in Crave
 ```ts
@@ -162,6 +193,8 @@ Crave doesn't need to know the persona traits: the shim replaces them with the s
 
 **`StepResult`**: `index`, `action`, `label?`, `status` (`passed` | `failed` | `skipped`), `durationMs`, `screenshot?`.
 
+**Screenshots are files, never base64** in events or reports. The runner writes a JPEG (quality 75) after every step and refers to it by `artifactPath(runId, slotId, stepIndex)`, e.g. `/artifacts/r1/slot_3/2.jpg`. The Studio serves the artifacts directory at `/artifacts`. Only the CLI's standalone HTML report inlines images, so it works as a single file.
+
 **`Failure`**: `kind`, `caption` (plain English, shown on the red tile), `detail?`, `stepIndex?`, `selector?`, `interceptedBy?` (readable name of the covering element).
 
 Failure kinds: `obstructed`, `not_found`, `not_visible`, `disabled`, `text_mismatch`, `timeout`, `http_5xx`, `console_error`, `navigation`, `internal` (a runner bug, not an app bug).
@@ -169,10 +202,10 @@ Failure kinds: `obstructed`, `not_found`, `not_visible`, `disabled`, `text_misma
 ### Quarantine: shim counts vs. verification
 - **`QuarantineStats`** is what the **shim saw**: `eventBatchesBlocked`, `identitiesForcedTransient`, `writesForwarded` (must be 0). The shim can't see traffic that went around it, so this alone isn't proof.
 - **`Verification`** is checked **against real Flagsmith after the run** through the admin API: `previewIdentitiesStored` (identities starting with `fm:`, must be 0) and `experimentEventsDelta` (must be 0). This is what backs the **"0 QA writes"** badge.
-- **`ShimStats`** (`GET /__flagmatrix/stats`): `total`, `perSlot` (attributed via the slot header or identity), `unknownSlotRejected`, `planRegisteredAt`.
+- **`ShimStats`** (`GET /__flagmatrix/stats`): `runId` (of the active plan, or `null`), `total`, `perSlot` (attributed via the slot header or identity), `unknownSlotRejected`, `planRegisteredAt`. It resets to zero on every plan registration, so running twice never shows cumulative counts.
 
 ### `RunReport`
-`runId`, `startedAt`, `finishedAt?`, `plan`, `results`, `quarantine` (run totals), `verification?` (absent if no admin credentials), `summary { passed, failed, errored }`.
+**One run = one flow** across every slot. `runId`, `flowId`, `startedAt`, `finishedAt?`, `plan`, `results`, `quarantine` (run totals), `verification?` (absent if no admin credentials), `summary { passed, failed, errored }`.
 
 - `isExperimentSafe(report)`: no writes forwarded, and if verified, nothing stored.
 - `exitCodeFor(report)`: `0` only if nothing failed or errored **and** the run is experiment-safe; otherwise `1`.
@@ -181,7 +214,7 @@ Failure kinds: `obstructed`, `not_found`, `not_visible`, `disabled`, `text_misma
 
 ## 6. Live events (runner → Studio, WebSocket)
 
-One JSON message per event. Tiles update from **screenshots taken after each step**; there's no live screencast in v1.
+One JSON message per event. Tiles update from **screenshots taken after each step** (artifact URLs, not image data); there's no live screencast in v1. A `runId` is one flow across every slot, so the Studio keys tiles by `slotId` alone.
 
 | `type` | Payload |
 | :--- | :--- |
@@ -199,5 +232,5 @@ One JSON message per event. Tiles update from **screenshots taken after each ste
 
 1. **Same test IDs in every variant.** Classic, Express Sheet and Split Pay must all use `data-testid="place-order"` for the same action, or one flow can't replay across them. Crave's contract IDs: `add-to-cart-0`, `open-checkout`, `place-order`, `order-confirmed`.
 2. **Readable names for captions.** The runner names an element, including one that covers a button, by trying in order: `aria-label`, then `data-fm-label`, then the `data-testid` turned into words (`loyalty-upsell-bar` → "Loyalty upsell bar"). Give anything that can overlap content a good `aria-label` or `data-fm-label`.
-3. **Point every Flagsmith SDK at the shim** (client and server `FLAGSMITH_API_URL`). Use remote evaluation only; `enableLocalEvaluation` is out of scope for v1.
+3. **Point every Flagsmith SDK at the shim, including events.** Set the client and server API URL (`FLAGSMITH_API_URL`) **and** any separate events or analytics URL the SDK supports to the shim (`FLAGMATRIX_SHIM_URL` + `/api/v1/`). The runner's stray-event routing is a backstop, not the plan. Use remote evaluation only; `enableLocalEvaluation` is out of scope for v1.
 4. **No caching on preview requests** (`cache: "no-store"` in Next.js).

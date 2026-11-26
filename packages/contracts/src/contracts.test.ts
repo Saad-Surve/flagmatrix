@@ -4,8 +4,13 @@ import { readFileSync } from "node:fs";
 import {
   Plan,
   RunReport,
+  DEFAULT_SHIM_URL,
   ShimStats,
   SlotResult,
+  artifactPath,
+  isEventRequestPath,
+  mergeTraits,
+  resolveShimUrl,
   decodePreviewIdentity,
   emptyQuarantineStats,
   encodePreviewIdentity,
@@ -42,7 +47,7 @@ const slotResult = {
   startedAt: "2026-11-27T10:00:00.000Z",
   durationMs: 4200,
   steps: [
-    { index: 0, action: "goto", status: "passed", durationMs: 800, screenshot: "slot_1/0.png" },
+    { index: 0, action: "goto", status: "passed", durationMs: 800, screenshot: "/artifacts/r1/slot_1/0.jpg" },
     { index: 3, action: "click", label: "Place Order", status: "failed", durationMs: 5000 },
   ],
   failure: {
@@ -52,13 +57,14 @@ const slotResult = {
     selector: '[data-testid="place-order"]',
     interceptedBy: "Loyalty upsell bar",
   },
-  finalScreenshot: "slot_1/3.png",
+  finalScreenshot: "/artifacts/r1/slot_1/3.jpg",
   quarantine: { eventBatchesBlocked: 2, identitiesForcedTransient: 1, writesForwarded: 0 },
 };
 
 function report(overrides: Partial<RunReport> = {}): RunReport {
   return RunReport.parse({
     runId: "r1",
+    flowId: "checkout",
     startedAt: "2026-11-27T10:00:00.000Z",
     finishedAt: "2026-11-27T10:00:09.000Z",
     plan,
@@ -171,6 +177,7 @@ test("run report round-trips through JSON", () => {
 
 test("shim stats parse", () => {
   const stats = ShimStats.parse({
+    runId: "r1",
     total: emptyQuarantineStats(),
     perSlot: { slot_1: emptyQuarantineStats() },
     unknownSlotRejected: 0,
@@ -206,4 +213,43 @@ test("experiment safety fails on forwarded writes or stored preview data", () =>
   const leaked = { checkedAt: "2026-11-27T10:00:10.000Z", previewIdentitiesStored: 2, experimentEventsDelta: 0 };
   assert.equal(isExperimentSafe(report({ verification: leaked })), false);
   assert.equal(exitCodeFor(report({ verification: { ...leaked, previewIdentitiesStored: 0, experimentEventsDelta: 5 } })), 1);
+});
+
+// --- protocol helpers ------------------------------------------------------
+
+test("screenshots must be artifact URLs, never base64", () => {
+  assert.equal(artifactPath("r1", "slot_3", 2), "/artifacts/r1/slot_3/2.jpg");
+  const withBase64 = { ...slotResult, finalScreenshot: "data:image/png;base64,iVBORw0KGgo=" };
+  assert.throws(() => SlotResult.parse(withBase64), /artifactPath/);
+});
+
+test("slot traits win over app traits; other app traits are kept", () => {
+  const merged = mergeTraits(
+    [
+      { trait_key: "plan", trait_value: "pro" },
+      { trait_key: "orders_count", trait_value: 7 },
+    ],
+    { plan: "free", city_tier: "metro" },
+  );
+  assert.deepEqual(Object.fromEntries(merged.map((t) => [t.trait_key, t.trait_value])), {
+    plan: "free",
+    orders_count: 7,
+    city_tier: "metro",
+  });
+  assert.deepEqual(mergeTraits(undefined, { plan: "free" }), [{ trait_key: "plan", trait_value: "free" }]);
+});
+
+test("shim URL resolves flag, then env, then default", () => {
+  assert.equal(resolveShimUrl("http://x:1/", { FLAGMATRIX_SHIM_URL: "http://env:2" }), "http://x:1");
+  assert.equal(resolveShimUrl(undefined, { FLAGMATRIX_SHIM_URL: "http://env:2" }), "http://env:2");
+  assert.equal(resolveShimUrl(undefined, {}), DEFAULT_SHIM_URL);
+});
+
+test("event paths are recognised; flag and identity paths are not", () => {
+  for (const p of ["/api/v1/events/", "/v1/events", "/v1/events?x=1", "/api/v1/analytics/flags/", "/api/v2/analytics/flags/"]) {
+    assert.equal(isEventRequestPath(p), true, p);
+  }
+  for (const p of ["/api/v1/flags/", "/api/v1/identities/?identifier=a", "/api/v1/eventsource"]) {
+    assert.equal(isEventRequestPath(p), false, p);
+  }
 });

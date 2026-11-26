@@ -33,14 +33,28 @@ export const Failure = z.object({
 
 export const StepStatus = z.enum(["passed", "failed", "skipped"]);
 
+/**
+ * Screenshots are files, never base64 in events/reports. The runner writes
+ * JPEG (quality 75) to <artifactsDir>/<runId>/<slotId>/<stepIndex>.jpg and the
+ * Studio serves that dir at ARTIFACTS_URL_PREFIX. Only the CLI's standalone
+ * HTML report inlines images.
+ */
+export const ARTIFACTS_URL_PREFIX = "/artifacts";
+
+export function artifactPath(runId: string, slotId: string, stepIndex: number): string {
+  return `${ARTIFACTS_URL_PREFIX}/${encodeURIComponent(runId)}/${slotId}/${stepIndex}.jpg`;
+}
+
+/** A root-relative artifact URL such as /artifacts/r1/slot_1/3.jpg */
+const ArtifactUrl = z.string().regex(/^\/artifacts\/[^/]+\/slot_\d+\/\d+\.jpg$/, "use artifactPath()");
+
 export const StepResult = z.object({
   index: z.number().int().nonnegative(),
   action: z.string(),
   label: z.string().optional(),
   status: StepStatus,
   durationMs: z.number().nonnegative(),
-  /** Path relative to the report dir, or a URL served by the Studio. */
-  screenshot: z.string().optional(),
+  screenshot: ArtifactUrl.optional(),
 });
 
 /**
@@ -79,13 +93,15 @@ export const SlotResult = z.object({
   steps: z.array(StepResult),
   failure: Failure.optional(),
   /** Last screenshot, used as the tile image. */
-  finalScreenshot: z.string().optional(),
+  finalScreenshot: ArtifactUrl.optional(),
   /** Shim counts attributed to this slot. */
   quarantine: QuarantineStats,
 });
 
+/** One run = one flow across every slot. Studio keys tiles by slotId alone. */
 export const RunReport = z.object({
   runId: z.string().min(1),
+  flowId: Id,
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().optional(),
   plan: Plan,
