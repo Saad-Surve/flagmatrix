@@ -3,7 +3,7 @@
 HTTP proxy in front of Flagsmith that quarantines preview traffic. The protocol is specified in
 `packages/contracts/CONTRACTS.md` section 4; the design is in `docs/design/product-v2.md` section 8 and
 `docs/decisions/0001-shim-language.md`. This is the Java port of the former TypeScript shim
-(`packages/shim`), with identical behaviour (see "Parity" below).
+(formerly `packages/shim`, removed once this one passed parity and the end-to-end demo run), with identical behaviour (see "Parity" below).
 
 * JDK `com.sun.net.httpserver.HttpServer` on virtual threads, `java.net.http.HttpClient` upstream
 * Jackson (JSON) and networknt `json-schema-validator` (Plan validation), JUnit 5 for tests
@@ -58,7 +58,7 @@ normalisation, stats shape, fail-closed variants, events, CORS, pass-through, 50
 ## Parity check against the TypeScript shim
 
 `parity/parity.mjs` (Node, no dependencies) starts a fake Flagsmith, then replays the same 153 scripted requests
-against `node packages/shim/dist/server.js` and `java -jar target/flagmatrix-shim.jar`, each with its own fake
+against the old TypeScript shim `node packages/shim/dist/server.js` (deleted after parity; check out commit `d40806a` to re-run the comparison) and `java -jar target/flagmatrix-shim.jar`, each with its own fake
 upstream, and diffs status, response headers, response body (byte-for-byte after replacing uuids and timestamps)
 and the requests each shim sent upstream. It exits 1 when anything differs.
 

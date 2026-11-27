@@ -5,7 +5,7 @@
 | Package | Uses the contracts to… |
 | :--- | :--- |
 | `apps/crave` | read the slot cookie on the server and build `fm:<slot>:<user>` identities; follow the test-ID and label conventions |
-| `packages/shim` | accept a registered `Plan`, map each request to a slot, apply traits + overrides, block events, report `ShimStats` |
+| `shim/` (Java) | accept a registered `Plan`, map each request to a slot, apply traits + overrides, block events, report `ShimStats` |
 | `packages/runner` | library (`@flagmatrix/runner`): `RunnerEngine` parses `matrix.json`, builds the `Plan`, registers it with the shim, runs flows in a local or remote browser, emits `RunEvent`s, returns a `RunReport`; also `loadConfig`, `FlagsmithAdmin`, `generateMatrix`, `RunHistory` |
 | `packages/studio` | render tiles from `RunEvent`s and `RunReport` |
 | `packages/cli` | the `flagmatrix` npm package (`init`, `plan`, `check`, `doctor`): runs the engine headless or calls a server, writes the HTML report, exits 0/1/2/3 (`exitCodeFor(report)` decides 0 vs 1) |
