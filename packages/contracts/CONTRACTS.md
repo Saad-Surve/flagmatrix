@@ -35,7 +35,7 @@ Written by the user. Example: [`examples/crave.matrix.json`](examples/crave.matr
 | `version` | `1` | |
 | `name` | string | Shown in the Studio and report. |
 | `app.baseUrl` | URL | Where the runner's browsers load the app. |
-| `flagsmith.apiUrl` | URL | Real Flagsmith API the shim forwards to, e.g. `http://flagsmith:8000/api/v1`. |
+| `flagsmith.apiUrl` | URL | The Flagsmith API URL **as the app's browser code sees it**, e.g. `http://localhost:8000/api/v1`. Inside a tile the runner reroutes every request to this origin+path to the shim (adding the slot header). The shim's own upstream is its `FLAGSMITH_API_URL` env var. |
 | `flagsmith.environmentKey` | string | Client-side key (public by design). The seeder writes it. |
 | `dimensions` | `Dimension[]` (≥1) | At most **one** `persona` dimension. Any number of `flag` dimensions. |
 | `viewport` | `Viewport` | Used by every planned tile. Default: Desktop 1280×800. |
@@ -72,7 +72,7 @@ Validation also rejects: duplicate dimension ids, duplicate value ids within a d
   "picks": { "persona": "free_metro", "checkout_flow": "express_sheet" } }
 ```
 
-`picks` is either `"baseline"` (the all-control tile) or a map of dimension id → value id. Extra tiles are never counted in the exhaustive/pairwise maths.
+`picks` is either `"baseline"` (the all-control tile) or a map of dimension id → value id. Extra tiles are never counted in the exhaustive/pairwise maths. Dimensions missing from `picks` use the baseline value. `flagmatrix init --flows-from` remaps copied tiles: ids by exact/unique-prefix match, persona picks by traits (the generated persona whose segment the old persona's traits satisfy), and only the picks that cannot be mapped are dropped; the tile itself is kept.
 
 ### Flows and steps
 
@@ -125,11 +125,11 @@ during/after   anyone  ── GET /__flagmatrix/stats ────────�
 | Constant | Value | Who uses it |
 | :--- | :--- | :--- |
 | `SHIM_URL_ENV` / `SHIM_URL_FLAG` | `FLAGMATRIX_SHIM_URL` / `--shim-url` | Runner, CLI and Studio find the shim with `resolveShimUrl(flag)`: flag, then env, then `DEFAULT_SHIM_URL`. |
-| `DEFAULT_SHIM_URL` | `http://localhost:4000` | |
+| `DEFAULT_SHIM_URL` | `http://localhost:4001` | The Studio owns `:4000`. |
 | `SLOT_HEADER` | `x-flagmatrix-slot` | Runner adds it **only to requests for the shim's origin**, via `context.route()`. |
 | `SLOT_COOKIE` | `fm_slot` | Runner sets it in each context; Crave's server reads it. |
 | `CORS_ALLOW_HEADERS` | `content-type, x-environment-key, x-flagmatrix-slot` | Minimum the shim allows in preflights. |
-| `SHIM_PLAN_PATH` | `/__flagmatrix/plan` | `PUT` a `Plan` to register; `DELETE` to clear. |
+| `SHIM_PLAN_PATH` | `/__flagmatrix/plan` | `PUT` a `Plan` to register; `GET` the active plan; `DELETE` to clear. |
 | `SHIM_STATS_PATH` | `/__flagmatrix/stats` | `GET` → `ShimStats`. |
 | `SHIM_HEALTH_PATH` | `/__flagmatrix/health` | Shim liveness only, does not call Flagsmith. |
 | `UNKNOWN_SLOT_STATUS` | `409` | See fail-closed below. |
@@ -141,7 +141,7 @@ during/after   anyone  ── GET /__flagmatrix/stats ────────�
 The shim holds exactly **one** plan. `PUT /__flagmatrix/plan` replaces the previous plan and **resets `ShimStats` to zero** for the new `runId`. The runner's single-flight queue keeps runs from overlapping, including between the Studio and the CLI.
 
 ### CORS
-Crave (`:3000`) and the shim (`:4000`) are different origins, and the Flagsmith JS SDK already sends a custom `X-Environment-Key` header, so the browser preflights shim requests anyway. The shim answers `OPTIONS` with:
+Crave (`:3000`) and the shim (`:4001`) are different origins, and the Flagsmith JS SDK already sends a custom `X-Environment-Key` header, so the browser preflights shim requests anyway. The shim answers `OPTIONS` with:
 - `Access-Control-Allow-Origin`: the request's `Origin`
 - `Access-Control-Allow-Headers`: the request's `Access-Control-Request-Headers` (at minimum `CORS_ALLOW_HEADERS`)
 - `Access-Control-Allow-Methods: GET, POST, OPTIONS`
@@ -201,12 +201,13 @@ Failure kinds: `obstructed`, `not_found`, `not_visible`, `disabled`, `text_misma
 
 ### Quarantine: shim counts vs. verification
 - **`QuarantineStats`** is what the **shim saw**: `eventBatchesBlocked`, `identitiesForcedTransient`, `writesForwarded` (must be 0). The shim can't see traffic that went around it, so this alone isn't proof.
-- **`Verification`** is checked **against real Flagsmith after the run** through the admin API: `previewIdentitiesStored` (identities starting with `fm:`, must be 0) and `experimentEventsDelta` (must be 0). This is what backs the **"0 QA writes"** badge.
+- **`Verification`** is checked **against real Flagsmith after the run** through the admin API: `previewIdentitiesStored` (`GET /environments/<key>/identities/?q=fm:`, identities starting with `fm:`, must be 0) and `experimentEventsDelta` (the change in the Experimentation warehouse connection's `total_events_received` between just before and ~1.5 s after the run, must be 0). The runner reads the admin token from `FLAGSMITH_ADMIN_TOKEN` or `FLAGMATRIX_ADMIN_TOKEN_FILE`, with `FLAGSMITH_ADMIN_API_URL`. **Environment-key resolution** (verification and experiment lookup alike), first match wins: the run's own `matrix.flagsmith.environmentKey` when set and not a placeholder (`REPLACED_BY_SEEDER`, blank, ...); then `FLAGSMITH_ENVIRONMENT_KEY`; then `environmentKey` in `FLAGMATRIX_SEED_FILE`. This is what lets one runner serve several apps, each with its own Flagsmith environment. `flagmatrix check` uses the `--matrix` key the same way, except an explicit `FLAGSMITH_ENVIRONMENT_KEY` (e.g. `docker run -e`) overrides it. This is what backs the **"0 QA writes"** badge. The delta counts *all* events in the window, so real user traffic during a run would show up as a false alarm, never as a false pass.
 - **`ShimStats`** (`GET /__flagmatrix/stats`): `runId` (of the active plan, or `null`), `total`, `perSlot` (attributed via the slot header or identity), `unknownSlotRejected`, `planRegisteredAt`. It resets to zero on every plan registration, so running twice never shows cumulative counts.
 
 ### `RunReport`
 **One run = one flow** across every slot. `runId`, `flowId`, `startedAt`, `finishedAt?`, `plan`, `results`, `quarantine` (run totals), `verification?` (absent if no admin credentials), `summary { passed, failed, errored }`.
 
+- `experimentImpacts?: ExperimentImpact[]` — **Experiment integrity.** A failed tile whose forced flag value is a variant of a *running* Flagsmith experiment means real users in that variant can't complete the flow, so the experiment's metrics will under-count it. The runner reads running experiments from the admin API (`GET /environments/<key>/experiments/`, plus `/<id>/` for traffic allocations); it is omitted when there are no admin credentials, the lookup fails, or nothing is affected. One impact per (experiment, variant): `experimentId`, `experimentName`, `featureName`, `status`, `variant` (flag value), `variantLabel`, `variantWeight?` (% of experiment traffic), `affectedPersonas`, `affectedSlotIds`, `metricNames`, `severity` (`invalidates` when the failure kind blocks the flow: `obstructed`, `not_found`, `disabled`, `not_visible`, `timeout`, `http_5xx`, `navigation`; otherwise `degrades`), and a plain-English `message`. Optional, so old reports still parse.
 - `isExperimentSafe(report)`: no writes forwarded, and if verified, nothing stored.
 - `exitCodeFor(report)`: `0` only if nothing failed or errored **and** the run is experiment-safe; otherwise `1`.
 
@@ -225,6 +226,12 @@ One JSON message per event. Tiles update from **screenshots taken after each ste
 | `slot_failed` | `runId`, `slotId`, `failure` |
 | `quarantine` | `runId`, `total`, `perSlot` |
 | `run_finished` | `runId`, `report` |
+
+Studio itself also emits `{ "type": "flagsmith_change", "at", "summary", "apps": [appId] }` over the same socket when a Flagsmith webhook arrives and a re-run is about to start (it is not a runner event).
+
+### Studio apps (`FLAGMATRIX_APPS`)
+
+Studio can drive several apps. `FLAGMATRIX_APPS` is a JSON array of `{ id, label, matrix, baseUrl, publicUrl, seedFile }` (or `id|label|matrix|baseUrl|publicUrl|seedFile` entries separated by `;`). `baseUrl` is the app as the **runner** reaches it, `publicUrl` the browser-facing "open app" link, `seedFile` the app seeder's JSON holding `environmentKey` (and `environmentId`). Unset, Studio exposes a single `crave` app built from `MATRIX_PATH`, `CRAVE_PUBLIC_URL` and `FLAGMATRIX_SEED_FILE`. `GET /api/plan?app=<id>` and `POST /api/run` (`?app=` or body `app`) select the app; Studio sets `matrix.app.baseUrl` and `matrix.flagsmith.environmentKey` from that app before handing the matrix to the runner, so the runner service needs no `APP_BASE_URL`. A Flagsmith webhook re-runs the app whose `seedFile` `environmentId` / `environmentKey` matches the payload's environment, otherwise the app last run from the UI.
 
 ---
 

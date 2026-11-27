@@ -26,6 +26,8 @@ import {
   type StepResult,
 } from "@flagmatrix/contracts";
 import { getFlow, generatePlan } from "./planner.js";
+import { computeExperimentImpacts, fetchRunningExperiments } from "./experiments.js";
+import { fetchVerification, fetchVerificationSnapshot, usableEnvironmentKey, type VerificationOptions } from "./verification.js";
 
 type SlotExecution = { result: SlotResult; failure?: Failure };
 
@@ -42,11 +44,17 @@ export class RunnerEngine extends EventEmitter {
   private running = false;
   private activeRunId: string | null = null;
   private lastReport: RunReport | null = null;
+  private readonly countExperimentEvents?: VerificationOptions["countExperimentEvents"];
   readonly shimUrl: string;
   readonly artifactsDir: string;
   readonly appUrl?: string;
 
-  constructor(options: { shimUrl?: string; artifactsDir?: string; appUrl?: string } = {}) {
+  constructor(options: {
+    shimUrl?: string;
+    artifactsDir?: string;
+    appUrl?: string;
+    countExperimentEvents?: VerificationOptions["countExperimentEvents"];
+  } = {}) {
     super();
     this.shimUrl = resolveShimUrl(options.shimUrl, {
       ...process.env,
@@ -54,6 +62,7 @@ export class RunnerEngine extends EventEmitter {
     });
     this.artifactsDir = path.resolve(options.artifactsDir ?? process.env.ARTIFACTS_DIR ?? "artifacts");
     this.appUrl = options.appUrl ?? process.env.APP_BASE_URL;
+    this.countExperimentEvents = options.countExperimentEvents;
   }
 
   state(): EngineState {
@@ -77,8 +86,15 @@ export class RunnerEngine extends EventEmitter {
     if (!Number.isSafeInteger(totalCombinations) || totalCombinations > 10_000) {
       throw new Error("A matrix can contain at most 10,000 exhaustive combinations.");
     }
-    const matrix = this.appUrl
-      ? parseMatrix({ ...parsedMatrix, app: { ...parsedMatrix.app, baseUrl: this.appUrl } })
+    // Deployment overrides: where the runner's browsers reach the app, and the
+    // Flagsmith URL the app's browser code uses (rerouted to the shim in tiles).
+    const browserFlagsmithUrl = process.env.FLAGSMITH_BROWSER_API_URL;
+    const matrix = this.appUrl || browserFlagsmithUrl
+      ? parseMatrix({
+        ...parsedMatrix,
+        app: { ...parsedMatrix.app, ...(this.appUrl ? { baseUrl: this.appUrl } : {}) },
+        flagsmith: { ...parsedMatrix.flagsmith, ...(browserFlagsmithUrl ? { apiUrl: browserFlagsmithUrl } : {}) },
+      })
       : parsedMatrix;
     const flow = getFlow(matrix, flowId);
     const runId = randomUUID();
@@ -162,7 +178,13 @@ export class RunnerEngine extends EventEmitter {
           }
         }
       };
+      // The run's own environment key wins (multi-app Studio); env/seed-file is the fallback.
+      const verificationOptions = { countExperimentEvents: this.countExperimentEvents, environmentKey: usableEnvironmentKey(matrix.flagsmith.environmentKey) };
+      const before = await fetchVerificationSnapshot(verificationOptions);
       await Promise.all(Array.from({ length: Math.min(4, plan.slots.length) }, worker));
+      // Give Flagsmith a moment to ingest any event that slipped through before re-counting.
+      if (before) await new Promise((resolve) => setTimeout(resolve, Number(process.env.FLAGMATRIX_VERIFY_SETTLE_MS ?? 1500)));
+      const verification = before && await fetchVerification({ ...verificationOptions, experimentEventsBefore: before.experimentEvents });
       const stats = await this.readShimStats();
       const quarantine = stats && stats.runId === plan.runId ? stats.total : emptyQuarantineStats();
       for (const result of results) {
@@ -170,6 +192,14 @@ export class RunnerEngine extends EventEmitter {
         if (perSlot) result.quarantine = perSlot;
       }
       this.emitEvent({ type: "quarantine", runId: plan.runId, total: quarantine, perSlot: stats?.perSlot ?? {} });
+      let experimentImpacts: RunReport["experimentImpacts"];
+      try {
+        const experiments = await fetchRunningExperiments(process.env, verificationOptions.environmentKey);
+        const impacts = experiments ? computeExperimentImpacts(plan, results, experiments, matrix.dimensions) : [];
+        if (impacts.length) experimentImpacts = impacts;
+      } catch (error) {
+        console.warn("Experiment integrity check failed; omitting it from the report", error);
+      }
       const report: RunReport = {
         runId: plan.runId,
         flowId: flow.id,
@@ -178,6 +208,8 @@ export class RunnerEngine extends EventEmitter {
         plan,
         results,
         quarantine,
+        ...(verification ? { verification } : {}),
+        ...(experimentImpacts ? { experimentImpacts } : {}),
         summary: {
           passed: results.filter((result) => result.status === "passed").length,
           failed: results.filter((result) => result.status === "failed").length,
@@ -363,6 +395,7 @@ async function executeStep(page: import("playwright").Page, base: URL, step: Ste
   if (step.action === "click") {
     if (!await locator.isVisible()) throw new ActionError("not_visible", "Target is not visible");
     if (!await locator.isEnabled()) throw new ActionError("disabled", "Target is disabled");
+    await locator.click({ trial: true, timeout: Math.min(timeout, 2500) });
     await locator.click({ timeout });
   }
 }
@@ -388,24 +421,15 @@ async function classifyError(page: import("playwright").Page, step: Step, error:
     return { kind: error.kind, caption: failureCaption(error.kind, step), detail: error.message };
   }
   const message = detail(error);
-  if (/intercepts pointer events|intercepts the pointer/i.test(message)) {
-    let interceptedBy: string | undefined;
-    if (step.action === "click") {
-      try {
-        const locator = findTarget(page, step.target);
-        const box = await locator.boundingBox();
-        if (box) interceptedBy = await page.evaluate(({ x, y }) => {
-          const element = document.elementFromPoint(x, y);
-          if (!element) return undefined;
-          if (element.closest('[data-testid="loyalty-upsell"]')) return "Loyalty upsell bar";
-          const label = element.getAttribute("aria-label") || element.getAttribute("data-testid") || element.textContent?.trim();
-          return label?.slice(0, 100) || element.tagName.toLowerCase();
-        }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-      } catch { /* retain generic obstruction caption */ }
+  const obstruction = message.split("\n").find((line) => /intercepts pointer events|intercepts the pointer/i.test(line));
+  if (obstruction) {
+    const interceptedBy = (step.action === "click" ? await obstructionAtCenter(findTarget(page, step.target)) : undefined)
+      ?? obstructionFromLog(obstruction);
+    const label = stepLabel(step);
+    let caption = `${label ?? "The target"} is obstructed by another element.`;
+    if (interceptedBy) {
+      caption = label ? `${interceptedBy} covers ${label} button.` : `The target is covered by ${interceptedBy}.`;
     }
-    const caption = interceptedBy === "Loyalty upsell bar" && stepLabel(step) === "Place Order"
-      ? "Loyalty upsell bar covers Place Order button."
-      : interceptedBy ? `${stepLabel(step) ?? "The target"} is covered by ${interceptedBy}.` : `${stepLabel(step) ?? "The target"} is obstructed by another element.`;
     return { kind: "obstructed", caption, detail: message, ...(interceptedBy ? { interceptedBy } : {}) };
   }
   const locator = step.action === "goto" ? null : findTarget(page, step.target);
@@ -418,6 +442,49 @@ async function classifyError(page: import("playwright").Page, step: Step, error:
   } catch { /* use timeout classification below */ }
   const kind: FailureKind = step.action === "goto" ? "navigation" : /timeout/i.test(message) ? "timeout" : "internal";
   return { kind, caption: failureCaption(kind, step), detail: message };
+}
+
+async function obstructionAtCenter(locator: import("playwright").Locator): Promise<string | undefined> {
+  try {
+    await locator.scrollIntoViewIfNeeded({ timeout: 250 });
+    const name = await locator.evaluate((target) => {
+      const { x, y, width, height } = target.getBoundingClientRect();
+      const hit = target.ownerDocument.elementFromPoint(x + width / 2, y + height / 2);
+      if (!hit || target.contains(hit)) return undefined;
+
+      for (let element: Element | null = hit; element; element = element.parentElement) {
+        const label = element.getAttribute("aria-label")?.trim() || element.getAttribute("data-fm-label")?.trim();
+        if (label) return { label };
+        const testId = element.getAttribute("data-testid")?.trim();
+        if (testId) return { testId };
+      }
+      return { label: hit.textContent?.trim().replace(/\s+/g, " ").slice(0, 100) || hit.localName };
+    }, undefined, { timeout: 250 });
+    return name?.label ?? (name?.testId ? testIdWords(name.testId) : undefined);
+  } catch {
+    return undefined;
+  }
+}
+
+function obstructionFromLog(line: string): string | undefined {
+  let fallback: string | undefined;
+  // Playwright may include both the hit element and the root of its subtree.
+  for (const [, tag, attributes, text] of line.matchAll(/<([\w:-]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>([^<]*)/g)) {
+    const labels = new Map(Array.from(attributes!.matchAll(/\s+([\w:-]+)=(?:"([^"]*)"|'([^']*)')/g),
+      ([, name, doubleQuoted, singleQuoted]) => [name, (doubleQuoted ?? singleQuoted)?.trim()]));
+    const label = labels.get("aria-label") || labels.get("data-fm-label");
+    if (label) return label;
+    const testId = labels.get("data-testid");
+    if (testId) return testIdWords(testId);
+    const excerpt = text?.trim();
+    fallback ??= excerpt && excerpt !== "…" ? excerpt.slice(0, 100) : tag;
+  }
+  return fallback;
+}
+
+function testIdWords(testId: string): string {
+  const words = testId.replace(/[-_]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : testId;
 }
 
 function failureCaption(kind: FailureKind, step: Step): string {

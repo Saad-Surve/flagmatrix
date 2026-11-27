@@ -3,7 +3,6 @@
  * learns what each slot means. See CONTRACTS.md §4 for the full flow.
  *
  *   runner ──PUT  /__flagmatrix/plan (Plan)──────────────▶ shim   (before a run; resets stats)
- *   Crave   ──GET  /__flagmatrix/plan────────────────────▶ shim   (SSR fallback config for fm_slot)
  *   browser ─ x-flagmatrix-slot: slot_3 ─────────────────▶ shim   (added by context.route, shim origin only)
  *   browser ─ cookie fm_slot=slot_3 ─▶ Crave server ─ identity fm:slot_3:<user> ─▶ shim  (SSR)
  *
@@ -21,7 +20,7 @@ import { QuarantineStats } from "./result.js";
 export const SHIM_URL_ENV = "FLAGMATRIX_SHIM_URL";
 /** CLI flag that overrides SHIM_URL_ENV. */
 export const SHIM_URL_FLAG = "--shim-url";
-export const DEFAULT_SHIM_URL = "http://localhost:4000";
+export const DEFAULT_SHIM_URL = "http://localhost:4001";
 
 export function resolveShimUrl(
   flagValue?: string,
@@ -51,8 +50,7 @@ export const CORS_ALLOW_HEADERS = ["content-type", "x-environment-key", SLOT_HEA
 // --- Shim control endpoints -------------------------------------------------
 
 /**
- * PUT a Plan here before a run; GET to read it for server-side preview config;
- * DELETE to clear it. The shim holds exactly ONE active plan: a PUT replaces
+ * PUT a Plan here before a run; GET to read the active plan; DELETE to clear it. The shim holds exactly ONE active plan: a PUT replaces
  * the previous plan and resets ShimStats to zero. The runner's single-flight
  * queue keeps runs from overlapping.
  */

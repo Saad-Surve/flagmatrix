@@ -21,7 +21,7 @@ import {
 } from "@flagmatrix/contracts";
 
 const port = Number(process.env.PORT ?? 4001);
-const upstreamBase = (process.env.FLAGSMITH_API_URL ?? "http://localhost:8000/api/v1").replace(/\/+$/, "");
+const defaultUpstreamBase = process.env.FLAGSMITH_API_URL ?? "http://localhost:8000/api/v1";
 
 class SafeShim {
   private activePlan: PlanType | null = null;
@@ -29,6 +29,8 @@ class SafeShim {
   private perSlot: Record<string, QuarantineStats> = {};
   private unknownSlotRejected = 0;
   private planRegisteredAt: string | null = null;
+
+  constructor(private readonly upstreamBase: string) {}
 
   stats(): ShimStats {
     return {
@@ -144,6 +146,8 @@ class SafeShim {
     const slot = identified.slotId ? this.activePlan?.slots.find((candidate) => candidate.id === identified.slotId) : undefined;
     const apiPath = url.pathname.replace(/^\/api\/v1(?=\/|$)/, "");
     const identityEndpoint = /^\/identities\/?$/.test(apiPath);
+    const flagsRequest = req.method === "GET" && /^\/flags\/?$/.test(apiPath);
+    const transientEvaluation = slot && (identityEndpoint || flagsRequest);
     const upstreamPath = `${apiPath || "/"}${url.search}`;
     if (slot && !identityEndpoint && req.method && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
       return this.send(res, 403, { error: "preview_write_blocked", message: "Writes other than transient identity evaluation are blocked for preview slots." }, origin);
@@ -151,7 +155,7 @@ class SafeShim {
 
     try {
       let upstreamResponse: Response;
-      if (slot && identityEndpoint) {
+      if (transientEvaluation) {
         const incomingTraits = Array.isArray(parsedBody?.traits)
           ? parsedBody.traits.filter(isTrait).map((trait) => ({ trait_key: trait.trait_key, trait_value: trait.trait_value }))
           : undefined;
@@ -167,13 +171,15 @@ class SafeShim {
         identityQuery.delete("transient");
         const remainingQuery = identityQuery.toString();
         const suffix = remainingQuery ? `?${remainingQuery}` : "";
-        upstreamResponse = await fetch(`${upstreamBase}/identities/${suffix}`, {
+        const headers = upstreamHeaders(req.headers, true);
+        headers.set("content-type", "application/json");
+        upstreamResponse = await fetch(`${this.upstreamBase}/identities/${suffix}`, {
           method: "POST",
-          headers: upstreamHeaders(req.headers, body.length > 0),
+          headers,
           body: JSON.stringify(identityBody),
         });
       } else {
-        upstreamResponse = await fetch(`${upstreamBase}${upstreamPath}`, {
+        upstreamResponse = await fetch(`${this.upstreamBase}${upstreamPath}`, {
           method: req.method,
           headers: upstreamHeaders(req.headers, body.length > 0),
           body: body.length > 0 && !["GET", "HEAD"].includes(req.method ?? "") ? new Uint8Array(body) : undefined,
@@ -193,7 +199,12 @@ class SafeShim {
       let output = responseBuffer;
       if (slot && responseBuffer.length > 0 && isJson(responseHeaders.get("content-type"))) {
         try {
-          output = Buffer.from(JSON.stringify(applyOverrides(JSON.parse(responseBuffer.toString("utf8")), slot.flagOverrides)));
+          const payload = JSON.parse(responseBuffer.toString("utf8"));
+          const overridden = applyOverrides(payload, slot.flagOverrides);
+          const responseBody = transientEvaluation && upstreamResponse.ok && Array.isArray(payload?.flags)
+            ? flagsRequest ? payload.flags : { flags: payload.flags, traits: payload.traits ?? [] }
+            : overridden;
+          output = Buffer.from(JSON.stringify(responseBody));
           res.setHeader("content-type", "application/json; charset=utf-8");
         } catch {
           // Non-JSON response bodies remain byte-for-byte unchanged.
@@ -299,8 +310,8 @@ function applyOverrides(payload: unknown, overrides: Record<string, { enabled: b
   return payload;
 }
 
-export function createShimServer() {
-  const shim = new SafeShim();
+export function createShimServer({ upstreamBase = defaultUpstreamBase } = {}) {
+  const shim = new SafeShim(upstreamBase.replace(/\/+$/, ""));
   return createServer((req, res) => {
     void shim.handle(req, res).catch((error: unknown) => {
       if (!res.headersSent) {
@@ -313,5 +324,5 @@ export function createShimServer() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  createShimServer().listen(port, "0.0.0.0", () => console.log(`FlagMatrix Safe Shim listening on ${port}; upstream ${upstreamBase}`));
+  createShimServer().listen(port, "0.0.0.0", () => console.log(`FlagMatrix Safe Shim listening on ${port}; upstream ${defaultUpstreamBase}`));
 }

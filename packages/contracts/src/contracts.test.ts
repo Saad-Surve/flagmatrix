@@ -175,6 +175,20 @@ test("run report round-trips through JSON", () => {
   assert.deepEqual(RunReport.parse(JSON.parse(JSON.stringify(r))), r);
 });
 
+test("run report experimentImpacts is optional and validated", () => {
+  assert.equal(report().experimentImpacts, undefined);
+  const impact = {
+    experimentId: 1, experimentName: "Checkout flow A/B/C", featureName: "checkout_flow", status: "running",
+    variant: "express_sheet", variantLabel: "Express Sheet", variantWeight: 40,
+    affectedPersonas: ["Free Metro"], affectedSlotIds: ["slot_1"], metricNames: ["order_placed"],
+    severity: "invalidates", message: "Checkout flow A/B/C is unreliable.",
+  };
+  const r = report({ experimentImpacts: [impact as never] });
+  assert.deepEqual(RunReport.parse(JSON.parse(JSON.stringify(r))).experimentImpacts, [impact]);
+  assert.throws(() => report({ experimentImpacts: [{ ...impact, severity: "bad" } as never] }));
+  assert.throws(() => report({ experimentImpacts: [{ ...impact, affectedSlotIds: ["x"] } as never] }));
+});
+
 test("shim stats parse", () => {
   const stats = ShimStats.parse({
     runId: "r1",

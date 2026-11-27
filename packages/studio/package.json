@@ -8,5 +8,10 @@
     "typecheck": "node --check src/server.js",
     "test": "node --test src/*.test.js",
     "start": "node src/server.js"
+  },
+  "dependencies": {
+    "@flagmatrix/contracts": "*",
+    "@flagmatrix/runner": "*",
+    "ws": "^8.18.0"
   }
 }

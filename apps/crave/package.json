@@ -8,5 +8,9 @@
     "typecheck": "node --check src/server.js",
     "test": "node --test src/*.test.js",
     "start": "node src/server.js"
+  },
+  "dependencies": {
+    "@flagsmith/flagsmith": "^12.6.0",
+    "flagsmith-nodejs": "^8.1.2"
   }
 }

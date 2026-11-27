@@ -82,6 +82,31 @@ export const Verification = z.object({
   experimentEventsDelta: z.number().int().nonnegative(),
 });
 
+/**
+ * A running Flagsmith experiment whose variant is broken in at least one tile.
+ * Those users can't complete the flow, so the experiment's metrics will
+ * under-count that variant. One impact per (experiment, variant).
+ */
+export const ExperimentImpact = z.object({
+  experimentId: z.number().int(),
+  experimentName: z.string(),
+  featureName: z.string(),
+  /** Experiment status in Flagsmith, e.g. "running". */
+  status: z.string(),
+  /** The flag value that is broken, e.g. "express_sheet". */
+  variant: z.string(),
+  variantLabel: z.string(),
+  /** Percentage (0-100) of experiment traffic assigned to this variant, if known. */
+  variantWeight: z.number().min(0).max(100).optional(),
+  affectedPersonas: z.array(z.string()),
+  affectedSlotIds: z.array(SlotId),
+  metricNames: z.array(z.string()),
+  /** "invalidates" = the failure blocks the flow, so metrics are unreliable. */
+  severity: z.enum(["invalidates", "degrades"]),
+  /** Plain English summary for the Studio panel and the CLI report. */
+  message: z.string().min(1),
+});
+
 export const SlotStatus = z.enum(["queued", "running", "passed", "failed", "error"]);
 
 export const SlotResult = z.object({
@@ -110,6 +135,8 @@ export const RunReport = z.object({
   quarantine: QuarantineStats,
   /** Absent if the post-run check could not run (no admin credentials). */
   verification: Verification.optional(),
+  /** Running experiments skewed by failures in this run. Absent if not checked (no admin credentials) or none. */
+  experimentImpacts: z.array(ExperimentImpact).optional(),
   summary: z.object({
     passed: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
@@ -122,6 +149,7 @@ export type Failure = z.infer<typeof Failure>;
 export type StepResult = z.infer<typeof StepResult>;
 export type QuarantineStats = z.infer<typeof QuarantineStats>;
 export type Verification = z.infer<typeof Verification>;
+export type ExperimentImpact = z.infer<typeof ExperimentImpact>;
 export type SlotStatus = z.infer<typeof SlotStatus>;
 export type SlotResult = z.infer<typeof SlotResult>;
 export type RunReport = z.infer<typeof RunReport>;
