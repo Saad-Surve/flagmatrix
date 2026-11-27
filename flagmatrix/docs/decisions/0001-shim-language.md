@@ -62,7 +62,7 @@ orders of magnitude):
 container start-up, and the JVM adds roughly 250 ms on top. The CDS archive, serial GC and tiered-stop flags in the
 entrypoint are what keep it there.)
 
-* **Trade-offs we accept.** A JVM costs about 2x the memory and about 2x the cold start of Node for this workload. The
+* **Trade-offs we accept.** A JVM costs about 2-3x the memory and about 2x the cold start of Node for this workload. The
   shim starts once per run and the numbers are small in absolute terms (under 100 MiB, half a second), so this does not
   affect users. In return we get team ownership, Java tooling and dependency governance, and virtual threads that make
   blocking upstream calls simple.
