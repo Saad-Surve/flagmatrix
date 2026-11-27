@@ -28,6 +28,10 @@ export const PersonaValue = z.object({
   id: Id,
   label: z.string(),
   traits: z.record(z.string(), TraitValue),
+  /** Plain-English description shown in the Studio, e.g. "Free plan users in metro cities". */
+  description: z.string().optional(),
+  /** Flagsmith segment names these traits fall into (informational; Flagsmith decides at run time). */
+  segments: z.array(z.string()).optional(),
 });
 
 export const FlagValue = z.object({
@@ -38,6 +42,8 @@ export const FlagValue = z.object({
   value: FeatureValue.optional(),
   /** Marks this value as the control used in the all-control baseline tile. */
   control: z.boolean().optional(),
+  /** Plain-English description shown in the Studio. */
+  description: z.string().optional(),
 });
 
 export const PersonaDimension = z.object({
@@ -45,6 +51,7 @@ export const PersonaDimension = z.object({
   kind: z.literal("persona"),
   label: z.string(),
   values: z.array(PersonaValue).min(1),
+  description: z.string().optional(),
 });
 
 export const FlagDimension = z.object({
@@ -54,6 +61,10 @@ export const FlagDimension = z.object({
   /** Flagsmith feature name. */
   feature: z.string().min(1),
   values: z.array(FlagValue).min(1),
+  /** Plain-English description, e.g. the Flagsmith feature description. */
+  description: z.string().optional(),
+  /** Name of the running Flagsmith experiment on this feature, if any (informational). */
+  experiment: z.string().optional(),
 });
 
 export const Dimension = z.discriminatedUnion("kind", [PersonaDimension, FlagDimension]);
@@ -76,6 +87,8 @@ export const Step = z.discriminatedUnion("action", [
 export const Flow = z.object({
   id: Id,
   label: z.string(),
+  /** Plain-English description, e.g. "A new customer orders one dish". */
+  description: z.string().optional(),
   steps: z.array(Step).min(1),
 });
 
