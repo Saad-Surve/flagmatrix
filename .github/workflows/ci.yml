@@ -61,7 +61,6 @@ jobs:
   demo:
     name: Demo · end-to-end matrix (expected to find the planted bugs)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     defaults: { run: { working-directory: demo } }
     steps:
