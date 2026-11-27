@@ -62,8 +62,7 @@ apps:
 | Path | Type | Default | Meaning |
 | :--- | :--- | :--- | :--- |
 | `version` | `1` | required | Schema version |
-| `flagsmith.apiUrl` | URL | `FLAGSMITH_API_URL` | Flagsmith API (shim upstream and admin API) |
-| `flagsmith.adminApiUrl` | URL | `FLAGSMITH_ADMIN_API_URL` or `apiUrl` | Admin API base (name inferred from the env var; confirm in the schema) |
+| `flagsmith.apiUrl` | URL | `FLAGSMITH_API_URL` | Flagsmith API (shim upstream and admin API). The admin API base can only be overridden with `FLAGSMITH_ADMIN_API_URL` |
 | `flagsmith.adminToken` | string | none | Token. Use `${FLAGSMITH_ADMIN_TOKEN}` rather than a literal |
 | `flagsmith.adminTokenFile` | path | none | Token file. Only one of `adminToken` and `adminTokenFile` |
 | `flagsmith.adminAuthScheme` | `Api-Key` or `Token` | auto | Override auth scheme detection |

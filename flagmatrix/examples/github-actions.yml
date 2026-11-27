@@ -1,0 +1,56 @@
+# .github/workflows/flagmatrix.yml
+# Starts Flagsmith + your app + FlagMatrix with compose, runs the check, uploads the report.
+name: flagmatrix
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the admin token secret
+        run: |
+          mkdir -p secrets reports
+          umask 077
+          printf '%s' "${{ secrets.FLAGSMITH_ADMIN_TOKEN }}" > secrets/flagsmith_admin_token
+
+      - name: Start Flagsmith, the app and FlagMatrix
+        run: docker compose up -d --build flagsmith app flagmatrix
+
+      - name: Wait for FlagMatrix to be healthy
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose exec -T flagmatrix node -e "Promise.all([fetch('http://127.0.0.1:4000/health'),fetch('http://127.0.0.1:4001/__flagmatrix/health')]).then(r=>process.exit(r.every(x=>x.ok)?0:1),()=>process.exit(1))"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose logs flagmatrix
+          exit 1
+
+      - name: Run FlagMatrix
+        # exit 0 = all passed and experiment-safe, 1 = failure or leak, 2 = config error, 3 = infrastructure error
+        run: |
+          docker compose run --rm -v "$PWD/reports:/reports" flagmatrix \
+            check --server http://flagmatrix:4000 --app shop --report /reports/report.html
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flagmatrix-report
+          path: reports/report.html
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --no-color flagmatrix flagsmith app | tail -n 300
+
+# Variant: run the CLI on the runner host instead of in a container.
+#   - run: npx playwright install --with-deps chromium
+#   - run: npx flagmatrix check --matrix matrices/shop.matrix.json --url http://localhost:3000 --shim-url http://localhost:4001 --report flagmatrix-report.html
+#     env:
+#       FLAGSMITH_API_URL: http://localhost:8000/api/v1
+#       FLAGSMITH_ADMIN_TOKEN: ${{ secrets.FLAGSMITH_ADMIN_TOKEN }}
