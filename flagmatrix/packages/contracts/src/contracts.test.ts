@@ -267,3 +267,11 @@ test("event paths are recognised; flag and identity paths are not", () => {
     assert.equal(isEventRequestPath(p), false, p);
   }
 });
+
+test("Failure.box is optional and validated", async () => {
+  const { Failure } = await import("./result.js");
+  assert.equal(Failure.parse({ kind: "obstructed", caption: "x" }).box, undefined);
+  assert.deepEqual(Failure.parse({ kind: "obstructed", caption: "x", box: { x: 1, y: 2.5, width: 300, height: 40 } }).box, { x: 1, y: 2.5, width: 300, height: 40 });
+  assert.throws(() => Failure.parse({ kind: "obstructed", caption: "x", box: { x: 1, y: 2, width: -1, height: 4 } }));
+  assert.throws(() => Failure.parse({ kind: "obstructed", caption: "x", box: { x: 1 } }));
+});

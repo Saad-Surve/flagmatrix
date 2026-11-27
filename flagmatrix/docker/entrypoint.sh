@@ -5,12 +5,13 @@
 #   anything else       -> the flagmatrix CLI, e.g. `docker run flagmatrix/flagmatrix check --server ...`
 set -euo pipefail
 
-SHIM_JAR=/opt/flagmatrix/shim/flagmatrix-shim.jar
-JAVA_OPTS=${FLAGMATRIX_SHIM_JAVA_OPTS:--XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xms32m -Xmx256m}
+SHIM_JAR=/opt/flagmatrix-shim/flagmatrix-shim.jar
+JAVA=/opt/flagmatrix-shim/jre/bin/java
+JAVA_OPTS=${FLAGMATRIX_SHIM_JAVA_OPTS:--XX:+UseSerialGC -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 -Xshare:auto -Xlog:cds=off -Xlog:cds+dynamic=off}
 
 start_shim() {
   # shellcheck disable=SC2086
-  exec java $JAVA_OPTS -jar "$SHIM_JAR"
+  exec "$JAVA" $JAVA_OPTS -jar "$SHIM_JAR"
 }
 
 case "${1:-server}" in
@@ -22,7 +23,7 @@ esac
 mkdir -p "${FLAGMATRIX_DATA_DIR:-/data}" 2>/dev/null || true
 
 # shellcheck disable=SC2086
-java $JAVA_OPTS -jar "$SHIM_JAR" &
+"$JAVA" $JAVA_OPTS -jar "$SHIM_JAR" &
 shim_pid=$!
 node /opt/flagmatrix/packages/studio/src/server.js &
 server_pid=$!

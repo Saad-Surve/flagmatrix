@@ -8,19 +8,21 @@
 # dependency), copied into a slim Node base so the image doesn't carry Firefox and WebKit.
 ARG PLAYWRIGHT_VERSION=1.65.1
 
-# ---- Safe Shim: build the jar --------------------------------------------------------------
+# ---- Safe Shim (Java 21): jar + jlink-trimmed JRE + CDS archive. Mirrors shim/Dockerfile. ----
+FROM scratch AS ca
 FROM maven:3.9-eclipse-temurin-21 AS shim-build
-WORKDIR /src
+ARG MAVEN_OPTS=""
+ENV MAVEN_OPTS=${MAVEN_OPTS}
+WORKDIR /build
 COPY shim/pom.xml shim/pom.xml
 COPY packages/contracts/schema packages/contracts/schema
-RUN cd shim && mvn -q -B -ntp dependency:go-offline
+RUN --mount=type=bind,from=ca,target=/ca cd shim && mvn -B -q dependency:go-offline
 COPY shim/src shim/src
-RUN cd shim && mvn -q -B -ntp -o package -DskipTests && cp target/flagmatrix-shim.jar /flagmatrix-shim.jar
-
-# ---- Safe Shim: a trimmed Java runtime -----------------------------------------------------
-FROM eclipse-temurin:21-jdk AS jre
-RUN jlink --add-modules java.base,java.net.http,jdk.httpserver,java.logging,java.sql,java.naming,jdk.crypto.ec,jdk.unsupported \
-      --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /jre
+RUN --mount=type=bind,from=ca,target=/ca cd shim && mvn -B -q -o -DskipTests package
+RUN jlink --add-modules java.base,java.net.http,jdk.httpserver,java.logging,java.naming,jdk.crypto.ec,jdk.unsupported \
+      --strip-debug --no-man-pages --no-header-files --compress=zip-9 --generate-cds-archive \
+      --output /opt/flagmatrix-shim/jre \
+ && cp shim/target/flagmatrix-shim.jar /opt/flagmatrix-shim/flagmatrix-shim.jar
 
 # ---- Node packages (contracts, runner, studio, CLI) -----------------------------------------
 FROM node:22-bookworm-slim AS node-build
@@ -42,26 +44,24 @@ RUN npm run build --workspace @flagmatrix/contracts --workspace @flagmatrix/runn
 
 # ---- Browsers ------------------------------------------------------------------------------
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble AS browsers
+RUN mkdir /out && cp -r /ms-playwright/chromium_headless_shell-* /out/
 
 # ---- Runtime -------------------------------------------------------------------------------
 FROM node:22-bookworm-slim
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    JAVA_HOME=/opt/java \
-    PATH=/opt/java/bin:$PATH \
     NODE_ENV=production \
     FLAGMATRIX_DATA_DIR=/data \
     FLAGMATRIX_SHIM_URL=http://127.0.0.1:4001 \
     FLAGMATRIX_PORT=4000 \
     FLAGMATRIX_SHIM_PORT=4001
-COPY --from=jre /jre /opt/java
+COPY --from=shim-build /opt/flagmatrix-shim /opt/flagmatrix-shim
 COPY --from=node-build /opt/flagmatrix /opt/flagmatrix
-COPY --from=browsers /ms-playwright/chromium_headless_shell-* /ms-playwright/
+COPY --from=browsers /out /ms-playwright
 RUN cd /opt/flagmatrix && npx --no-install playwright install-deps chromium-headless-shell \
  && rm -rf /var/lib/apt/lists/* \
  && ln -s /opt/flagmatrix/packages/cli/dist/flagmatrix.js /usr/local/bin/flagmatrix \
  && useradd --create-home --uid 1001 flagmatrix \
  && mkdir -p /data /config && chown flagmatrix:flagmatrix /data
-COPY --from=shim-build /flagmatrix-shim.jar /opt/flagmatrix/shim/flagmatrix-shim.jar
 COPY docker/entrypoint.sh /usr/local/bin/flagmatrix-entrypoint
 USER flagmatrix
 WORKDIR /data

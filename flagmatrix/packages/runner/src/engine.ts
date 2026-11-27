@@ -13,6 +13,7 @@ import {
   SLOT_COOKIE,
   SLOT_HEADER,
   SHIM_URL_ENV,
+  type Box,
   type Failure,
   type FailureKind,
   type Matrix,
@@ -447,50 +448,58 @@ class ActionError extends Error {
 async function classifyError(page: import("playwright").Page, step: Step, error: unknown): Promise<Failure> {
   if (error instanceof ActionError) {
     if (error.kind === "http_5xx") return { kind: "http_5xx", caption: error.message, detail: error.message };
-    if (error.kind === "text_mismatch") return { kind: "text_mismatch", caption: `Expected ${quoted(step.action === "expectText" ? step.text : "text")} in ${quoted(stepLabel(step) ?? "the target")}.`, detail: error.message };
-    return { kind: error.kind, caption: failureCaption(error.kind, step), detail: error.message };
+    if (error.kind === "text_mismatch") {
+      const box = step.action !== "goto" ? await boxOf(findTarget(page, step.target)) : undefined;
+      return { kind: "text_mismatch", caption: `Expected ${quoted(step.action === "expectText" ? step.text : "text")} in ${quoted(stepLabel(step) ?? "the target")}.`, detail: error.message, ...(box ? { box } : {}) };
+    }
+    const box = step.action !== "goto" ? await boxOf(findTarget(page, step.target)) : undefined;
+    return { kind: error.kind, caption: failureCaption(error.kind, step), detail: error.message, ...(box ? { box } : {}) };
   }
   const message = detail(error);
   const obstruction = message.split("\n").find((line) => /intercepts pointer events|intercepts the pointer/i.test(line));
   if (obstruction) {
-    const interceptedBy = (step.action === "click" ? await obstructionAtCenter(findTarget(page, step.target)) : undefined)
-      ?? obstructionFromLog(obstruction);
+    const hit = step.action === "click" ? await obstructionAtCenter(findTarget(page, step.target)) : undefined;
+    const interceptedBy = hit?.name ?? obstructionFromLog(obstruction);
     const label = stepLabel(step);
     let caption = `${label ?? "The target"} is obstructed by another element.`;
     if (interceptedBy) {
       caption = label ? `${interceptedBy} covers ${label} button.` : `The target is covered by ${interceptedBy}.`;
     }
-    return { kind: "obstructed", caption, detail: message, ...(interceptedBy ? { interceptedBy } : {}) };
+    return { kind: "obstructed", caption, detail: message, ...(interceptedBy ? { interceptedBy } : {}), ...(hit?.box ? { box: hit.box } : {}) };
   }
   const locator = step.action === "goto" ? null : findTarget(page, step.target);
+  let box: Box | undefined;
   try {
     if (locator && await locator.count() === 0) return { kind: "not_found", caption: `${stepLabel(step) ?? "The target"} was not found.`, detail: message };
     if (locator && await locator.count() > 0) {
-      if (!await locator.isVisible()) return { kind: "not_visible", caption: `${stepLabel(step) ?? "The target"} is not visible.`, detail: message };
-      if (["click", "fill"].includes(step.action) && !await locator.isEnabled()) return { kind: "disabled", caption: `${stepLabel(step) ?? "The target"} is disabled.`, detail: message };
+      box = await boxOf(locator);
+      if (!await locator.isVisible()) return { kind: "not_visible", caption: `${stepLabel(step) ?? "The target"} is not visible.`, detail: message, ...(box ? { box } : {}) };
+      if (["click", "fill"].includes(step.action) && !await locator.isEnabled()) return { kind: "disabled", caption: `${stepLabel(step) ?? "The target"} is disabled.`, detail: message, ...(box ? { box } : {}) };
     }
   } catch { /* use timeout classification below */ }
   const kind: FailureKind = step.action === "goto" ? "navigation" : /timeout/i.test(message) ? "timeout" : "internal";
-  return { kind, caption: failureCaption(kind, step), detail: message };
+  return { kind, caption: failureCaption(kind, step), detail: message, ...(box ? { box } : {}) };
 }
 
-async function obstructionAtCenter(locator: import("playwright").Locator): Promise<string | undefined> {
+async function obstructionAtCenter(locator: import("playwright").Locator): Promise<{ name?: string; box?: Box } | undefined> {
   try {
     await locator.scrollIntoViewIfNeeded({ timeout: 250 });
-    const name = await locator.evaluate((target) => {
+    const found = await locator.evaluate((target) => {
       const { x, y, width, height } = target.getBoundingClientRect();
       const hit = target.ownerDocument.elementFromPoint(x + width / 2, y + height / 2);
       if (!hit || target.contains(hit)) return undefined;
-
+      const r = hit.getBoundingClientRect();
+      const box = { x: r.x, y: r.y, width: r.width, height: r.height };
       for (let element: Element | null = hit; element; element = element.parentElement) {
         const label = element.getAttribute("aria-label")?.trim() || element.getAttribute("data-fm-label")?.trim();
-        if (label) return { label };
+        if (label) return { label, box };
         const testId = element.getAttribute("data-testid")?.trim();
-        if (testId) return { testId };
+        if (testId) return { testId, box };
       }
-      return { label: hit.textContent?.trim().replace(/\s+/g, " ").slice(0, 100) || hit.localName };
+      return { label: hit.textContent?.trim().replace(/\s+/g, " ").slice(0, 100) || hit.localName, box };
     }, undefined, { timeout: 250 });
-    return name?.label ?? (name?.testId ? testIdWords(name.testId) : undefined);
+    if (!found) return undefined;
+    return { name: found.label ?? (found.testId ? testIdWords(found.testId) : undefined), box: found.box };
   } catch {
     return undefined;
   }
@@ -510,6 +519,16 @@ function obstructionFromLog(line: string): string | undefined {
     fallback ??= excerpt && excerpt !== "…" ? excerpt.slice(0, 100) : tag;
   }
   return fallback;
+}
+
+/** Bounding box of the first match in viewport CSS pixels, or undefined when it has none. */
+async function boxOf(locator: import("playwright").Locator): Promise<Box | undefined> {
+  try {
+    const box = await locator.first().boundingBox({ timeout: 250 });
+    return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function testIdWords(testId: string): string {

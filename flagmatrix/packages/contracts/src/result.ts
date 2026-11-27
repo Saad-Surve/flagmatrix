@@ -19,6 +19,9 @@ export const FailureKind = z.enum([
   "internal", // runner bug, not an app bug
 ]);
 
+/** A rectangle in CSS pixels of the tile's viewport (the screenshot is the viewport). */
+export const Box = z.object({ x: z.number(), y: z.number(), width: z.number().nonnegative(), height: z.number().nonnegative() });
+
 export const Failure = z.object({
   kind: FailureKind,
   /** Plain English, shown on the red tile: "Loyalty upsell bar covers Place Order button." */
@@ -29,6 +32,8 @@ export const Failure = z.object({
   selector: z.string().optional(),
   /** For "obstructed": readable name of the covering element (see CONTRACTS.md). */
   interceptedBy: z.string().optional(),
+  /** Where to outline on the screenshot: the covering element for "obstructed", else the target element when it exists. */
+  box: Box.optional(),
 });
 
 export const StepStatus = z.enum(["passed", "failed", "skipped"]);
@@ -145,6 +150,7 @@ export const RunReport = z.object({
 });
 
 export type FailureKind = z.infer<typeof FailureKind>;
+export type Box = z.infer<typeof Box>;
 export type Failure = z.infer<typeof Failure>;
 export type StepResult = z.infer<typeof StepResult>;
 export type QuarantineStats = z.infer<typeof QuarantineStats>;

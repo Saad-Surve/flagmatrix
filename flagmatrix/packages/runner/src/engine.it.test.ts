@@ -36,6 +36,11 @@ async function fixtures(t: TestContext) {
       return;
     }
     res.setHeader("content-type", "text/html");
+    if (url.pathname === "/covered") {
+      res.end(`<!doctype html><button data-testid="go" style="position:absolute;left:20px;top:20px;width:100px;height:40px">Go</button>
+        <div aria-label="Promo bar" style="position:absolute;left:0;top:0;width:300px;height:80px;background:#ccc">promo</div>`);
+      return;
+    }
     res.end(`<!doctype html><meta name="viewport" content="width=device-width"><button data-testid="go" onclick="document.getElementById('r').textContent='done'">Go</button><p id="r" data-testid="result"></p>
       <script>fetch('/seen?w='+innerWidth+'&t='+(navigator.maxTouchPoints>0?1:0)+'&m='+(matchMedia('(pointer:coarse)').matches?1:0)+'&d='+devicePixelRatio)</script>`);
   });
@@ -139,4 +144,20 @@ test("a bad remote endpoint fails with an actionable message", { skip, timeout: 
     assert.doesNotMatch(error.message, /secret/);
     return true;
   });
+});
+
+test("failures carry the box of the covering element (obstructed) or of the target", { skip, timeout: 120_000 }, async (t) => {
+  const f = await fixtures(t);
+  const matrix = { ...f.matrix, extraTiles: [], assertions: { stepTimeoutMs: 1500 },
+    flows: [{ id: "covered", label: "Covered", steps: [{ action: "goto", path: "/covered" }, { action: "click", target: { testId: "go" }, label: "Go" }] },
+      { id: "missing", label: "Missing", steps: [{ action: "goto", path: "/" }, { action: "expectText", target: { testId: "go" }, text: "never", label: "Result" }] }] };
+  const engine = new RunnerEngine({ shimUrl: f.shimUrl, artifactsDir: f.artifactsDir });
+  const covered = await engine.run(matrix, { flowId: "covered" });
+  const failure = covered.results[0]!.failure!;
+  assert.equal(failure.kind, "obstructed");
+  assert.equal(failure.interceptedBy, "Promo bar");
+  assert.deepEqual(failure.box, { x: 0, y: 0, width: 300, height: 80 });
+  const mismatch = (await engine.run(matrix, { flowId: "missing" })).results[0]!.failure!;
+  assert.equal(mismatch.kind, "text_mismatch");
+  assert.ok(mismatch.box && mismatch.box.width >= 0);
 });
