@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import { createEngine, keyOf, loadLib } from "./core.js";
 import { createStore } from "./store.js";
-import { describeMatrix, describePlan, describeStep, flowSummary } from "./describe.js";
+import { describeMatrix, describePlan, describeStep, flowSummary } from "./public/describe.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "public");
@@ -191,6 +191,7 @@ export function createStudio(options = {}) {
       const flow = flowId ?? matrix.flows?.[0]?.id;
       if (!matrix.flows?.some((f) => f.id === flow)) throw new HttpError(400, "unknown_flow", `This app has no flow called "${flowId}".`);
       run.flowId = flow;
+      run.matrix = matrix;
       live.lastAppId = app.id;
       try {
         promise = ctx.engine.run(matrix, { flowId: flow, environmentKey: environment?.key, admin: ctx.adminConfig ?? undefined });
@@ -438,7 +439,9 @@ export function createStudio(options = {}) {
     const app = await findApp(ctx, params.id);
     const report = await ctx.history.get(app.id, params.runId);
     if (!report) throw new HttpError(404, "unknown_run", "That run is not in the history.");
-    return ok({ report });
+    const stored = await loadMatrix(ctx, app).catch(() => null);
+    const tiles = stored ? describePlan(report.plan, materialise(ctx, stored, app, undefined)).tiles : report.plan.slots.map((s) => ({ slotId: s.id, label: s.label, sentence: s.label, who: s.label, what: "", flags: [], viewport: "", mobile: Boolean(s.viewport?.isMobile), baseline: s.baseline, extra: s.extra }));
+    return ok({ report, tiles });
   });
 
   route("POST", "/api/run", async ({ body, query }) => {
@@ -453,7 +456,7 @@ export function createStudio(options = {}) {
 
   route("GET", "/api/state", async () => {
     const ctx = await getCtx();
-    return ok({ running: Boolean(state.active), active: state.active, engine: ctx.engine.state?.() ?? null });
+    return ok({ running: Boolean(state.active), active: state.active ? { appId: state.active.appId, runId: state.active.runId, flowId: state.active.flowId, startedAt: state.active.startedAt } : null, engine: ctx.engine.state?.() ?? null });
   });
 
   route("POST", "/api/flagsmith-webhook", async ({ raw, req }) => {
@@ -596,7 +599,7 @@ export function createStudio(options = {}) {
       if (!authorised(req, ctx.studioToken)) { socket.write("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"FlagMatrix\"\r\n\r\n"); return socket.destroy(); }
       wss.handleUpgrade(req, socket, head, (client) => {
         client.on("error", () => {});
-        client.send(JSON.stringify({ type: "hello", active: state.active }));
+        client.send(JSON.stringify({ type: "hello", active: state.active ? { appId: state.active.appId, runId: state.active.runId, flowId: state.active.flowId, startedAt: state.active.startedAt } : null }));
       });
     } catch { socket.destroy(); }
   });
@@ -606,7 +609,8 @@ export function createStudio(options = {}) {
   getCtx().then((ctx) => {
     ctx.engine.on?.("event", (event) => {
       if (state.active && !state.active.runId && event.type === "run_queued") state.active.runId = event.runId;
-      broadcast({ ...event, appId: state.active?.appId });
+      const extra = event.type === "run_started" && state.active?.matrix ? { tiles: describePlan(event.plan, state.active.matrix).tiles } : {};
+      broadcast({ ...event, ...extra, appId: state.active?.appId });
     });
   }).catch(() => {});
 

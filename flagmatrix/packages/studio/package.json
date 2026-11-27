@@ -3,11 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "The FlagMatrix server: Studio UI + API with the runner engine embedded.",
   "scripts": {
-    "build": "node --check src/server.js",
+    "build": "node --check src/server.js && node --check src/core.js",
     "typecheck": "node --check src/server.js",
     "test": "node --test src/*.test.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "fixture": "node src/dev/fixture-server.mjs",
+    "screenshots": "node src/dev/screenshots.mjs"
   },
   "dependencies": {
     "@flagmatrix/contracts": "*",

@@ -79,6 +79,7 @@ export function describeTile(slot, matrix) {
   let sentence = who;
   if (slot.baseline && flags.length) sentence = `${who} with every flag at its default`;
   else if (what) sentence = `${who} who ${what}`;
+  if (!personaValue && !flags.length && slot.label) sentence = slot.label;
   if (mobile) sentence += ", on a phone";
 
   return {
@@ -106,7 +107,7 @@ export function describeMatrix(matrix) {
       d.values.map((v) => ({ id: v.id, label: v.label, description: v.description || v.label, segments: v.segments ?? [] }))),
     flags: matrix.dimensions.filter((d) => d.kind === "flag").map((d) => ({
       feature: d.feature, label: d.label, description: d.description, experiment: d.experiment,
-      variants: d.values.map((v) => ({ id: v.id, label: v.label, enabled: v.enabled !== false, control: Boolean(v.control), description: v.description })),
+      variants: d.values.map((v) => ({ id: v.id, value: v.value, label: v.label, enabled: v.enabled !== false, control: Boolean(v.control), description: v.description })),
     })),
     flows: (matrix.flows ?? []).map((f) => ({ id: f.id, label: f.label, description: f.description, summary: flowSummary(f), steps: f.steps.map(describeStep) })),
   };
