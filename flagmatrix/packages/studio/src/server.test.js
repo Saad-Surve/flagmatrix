@@ -220,8 +220,15 @@ test("a second run while one is in progress gets 409 busy with a friendly messag
   });
 });
 
-test("running an app that has no versions yet explains what to do", async () => {
+test("a configured app with flows but no versions yet generates them from Flagsmith on first run", async () => {
   await withStudio({ apps: [ymlApp()] }, async ({ url }) => {
+    const res = await json(`${url}/api/apps/shop/runs`, "POST", {});
+    assert.equal(res.status, 202);
+  });
+});
+
+test("running an app with no versions and no flow explains what to do", async () => {
+  await withStudio({ apps: [{ ...ymlApp(), flows: [] }] }, async ({ url }) => {
     const res = await json(`${url}/api/apps/shop/runs`, "POST", {});
     assert.equal(res.status, 409);
     assert.equal((await res.json()).error, "no_matrix");

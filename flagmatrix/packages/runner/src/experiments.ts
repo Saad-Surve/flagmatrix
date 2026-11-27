@@ -53,8 +53,8 @@ export function computeExperimentImpacts(
       const metrics = experiment.metricNames.length ? joinList(experiment.metricNames) : "its metrics";
       const share = weight === undefined ? "" : ` (${formatPercent(weight)} of traffic)`;
       const message = entry.blocking
-        ? `${experiment.name} is unreliable: ${variant}${share} is broken for ${joinList(entry.personas)} users, so ${metrics} will under-count that variant.`
-        : `${experiment.name} may be skewed: ${variant}${share} is degraded for ${joinList(entry.personas)} users, which can distort ${metrics}.`;
+        ? `${experiment.name} is unreliable: ${variant}${share} is broken for ${who(entry.personas)}, so ${metrics} will under-count that variant.`
+        : `${experiment.name} may be skewed: ${variant}${share} is degraded for ${who(entry.personas)}, which can distort ${metrics}.`;
       impacts.push({
         experimentId: experiment.id,
         experimentName: experiment.name,
@@ -82,6 +82,12 @@ function variantLabel(dimensions: Dimension[], feature: string, variant: string)
     if (match) return match.label;
   }
   return variant;
+}
+
+/** "Free Metro users", but not "Free Metro Users users". */
+function who(personas: string[]): string {
+  const list = joinList(personas);
+  return /\b(users|members|customers|people|visitors|accounts)$/i.test(list) ? list : `${list} users`;
 }
 
 function joinList(items: string[]): string {

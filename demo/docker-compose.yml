@@ -72,7 +72,7 @@ services:
       start_period: 20s
 
   migrate-db:
-    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
     command:
       - migrate
     environment:
@@ -84,7 +84,7 @@ services:
         condition: service_healthy
 
   flagsmith:
-    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
     command:
       - serve
     environment:
@@ -97,7 +97,7 @@ services:
 
   # Only needed because TASK_RUN_METHOD is TASK_PROCESSOR (webhooks, experimentation events).
   flagsmith-task-processor:
-    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
     environment:
       <<: *flagsmith-env
     depends_on:
@@ -108,7 +108,7 @@ services:
   # One-shot: ensures the demo admin exists and writes its API token (just the token) to the
   # secrets volume, the way a founder would hand FlagMatrix a Flagsmith admin token.
   flagsmith-bootstrap:
-    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
+    image: ${FLAGSMITH_IMAGE:-flagsmith/flagsmith:latest}
     user: root
     entrypoint: ["sh", "-c"]
     command:
@@ -185,6 +185,7 @@ services:
 
   # ---------------------------------------------------------------- FlagMatrix (founder-style)
   flagmatrix:
+    image: flagmatrix/flagmatrix:local
     build:
       context: ../flagmatrix
     environment:
@@ -238,8 +239,8 @@ services:
   # Exit code 0 = every version passed and no test data reached the experiment, 1 = a failure.
   check:
     profiles: ["check"]
-    build:
-      context: ../flagmatrix
+    image: flagmatrix/flagmatrix:local   # the image built for the flagmatrix service above
+    user: root                           # so it can write the report into the bind-mounted ./flagmatrix-report
     command: ["check", "--server", "http://flagmatrix:4000", "--app", "crave", "--report", "/reports/flagmatrix-report.html"]
     volumes:
       - ./flagmatrix-report:/reports

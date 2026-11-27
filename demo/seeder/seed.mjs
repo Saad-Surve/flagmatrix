@@ -70,17 +70,17 @@ async function ensure(listRoute, match, createRoute, body) {
 const SEGMENTS = [
   {
     name: "free_metro_users",
-    description: "Free-plan customers who order from a metro city (plan is free and city tier is metro). The target of the delivery-fee and upsell experiments.",
+    description: "Free-plan customers in metro cities",
     conditions: [["plan", "EQUAL", "free"], ["city_tier", "EQUAL", "metro"]],
   },
   {
     name: "vip_beta",
-    description: "Customers who opted into the beta programme. Always wins over other segments so beta testers never see upsells or surge pricing.",
+    description: "Beta programme customers",
     conditions: [["beta_opt_in", "EQUAL", "true"]],
   },
   {
     name: "pro_members",
-    description: "Crave Pro subscribers (plan is pro): free delivery, 10% member discount and no upsells.",
+    description: "Crave Pro members",
     conditions: [["plan", "EQUAL", "pro"]],
   },
 ];

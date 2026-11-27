@@ -71,6 +71,8 @@ export async function startFakeAdmin(options: FakeOptions = {}): Promise<FakeAdm
         { id: 5, feature: 102, enabled: true, feature_state_value: null, feature_segment: null, identity: "someone", version: 1 },
       ] });
     }
+    if (p === "/features/feature-segments/" && !url.searchParams.get("feature")) return send(400, { feature: ["This field is required."] });
+    if (p === "/features/feature-segments/" && url.searchParams.get("feature") !== "101") return send(200, { count: 0, next: null, results: [] });
     if (p === "/features/feature-segments/") return send(200, { count: 1, next: null, results: [{ id: 900, feature: 101, segment: 10, segment_name: "free_metro_users", priority: 0 }] });
     if (p === "/projects/1/segments/") return send(200, { count: 2, next: null, results: segments });
     if (p === `/environments/${ENV_KEY}/experiments/`) {

@@ -1,7 +1,10 @@
+# Optional, behind a TLS-intercepting proxy: --build-context ca=<dir> --build-arg NODE_EXTRA_CA_CERTS=/ca/<file>
+FROM scratch AS ca
 FROM node:22-alpine
+ARG NODE_EXTRA_CA_CERTS=""
 WORKDIR /app
 COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+RUN --mount=type=bind,from=ca,target=/ca NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS} npm install --omit=dev --no-audit --no-fund
 COPY src ./src
 COPY public ./public
 ENV NODE_ENV=production

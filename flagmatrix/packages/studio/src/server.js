@@ -98,6 +98,33 @@ export function createStudio(options = {}) {
     envCache.set(app.id, value);
     return value;
   }
+  /** Generate an app's versions from Flagsmith and store them (data dir). */
+  async function generateFor(ctx, app, body = {}) {
+    const admin = requireAdmin(ctx);
+    if (typeof ctx.lib.generateMatrix !== "function") throw new HttpError(501, "unavailable", "This build of FlagMatrix cannot generate versions yet (runner library is missing generateMatrix).");
+    const existing = await ctx.store.readMatrix(app.id);
+    const flows = app.flows?.length ? app.flows : existing?.flows ?? [];
+    if (!flows.length) throw new HttpError(400, "no_flow", "Add at least one flow (the steps a visitor takes) before generating versions.");
+    const environment = await environmentOf(ctx, app);
+    const result = await flagsmithCall(() => ctx.lib.generateMatrix({
+      admin, environmentKey: environment.key, appUrl: app.url,
+      browserApiUrl: app.flagsmith?.browserApiUrl ?? ctx.config.flagsmith.browserApiUrl,
+      flows, features: body.features ?? app.generate?.features ?? [], mobile: body.mobile ?? app.generate?.mobile ?? true,
+      name: app.name, sourceMatrix: existing ?? undefined,
+    }));
+    await ctx.store.writeMatrix(app.id, result.matrix);
+    catalogCache.delete(app.id);
+    return result;
+  }
+  /**
+   * The app's matrix; when it has none yet but flagmatrix.yml / the Studio gave it flows, generate one
+   * from Flagsmith on first use, so a configured app is runnable without a manual "Generate" step.
+   */
+  async function ensureMatrix(ctx, app) {
+    const matrix = await loadMatrix(ctx, app);
+    if (matrix || app.matrixPath || !app.flows?.length || !ctx.admin) return matrix;
+    return (await generateFor(ctx, app)).matrix;
+  }
   async function loadMatrix(ctx, app) {
     if (app.matrixPath) {
       try { return JSON.parse(await readFile(app.matrixPath, "utf8")); }
@@ -133,7 +160,7 @@ export function createStudio(options = {}) {
   }
 
   async function appDetail(ctx, app, { strategy, mobile, refresh } = {}) {
-    const matrix = await loadMatrix(ctx, app);
+    const matrix = await ensureMatrix(ctx, app).catch(() => loadMatrix(ctx, app));
     let environment = null;
     let catalog = null;
     let catalogError = null;
@@ -184,7 +211,7 @@ export function createStudio(options = {}) {
     state.active = run; // claim the single flight before any await
     let promise;
     try {
-      const stored = await loadMatrix(ctx, app);
+      const stored = await ensureMatrix(ctx, app);
       if (!stored) throw new HttpError(409, "no_matrix", `"${app.name}" has no versions to test yet. Generate them from Flagsmith first.`);
       const environment = await environmentOf(ctx, app).catch((error) => { if (app.flagsmith?.environmentKey || error.code !== "missing_token") throw error; return null; });
       const matrix = materialise(ctx, stored, app, environment?.key, { strategy, mobile });
@@ -392,20 +419,7 @@ export function createStudio(options = {}) {
     const ctx = await getCtx();
     const app = await findApp(ctx, params.id);
     if (app.matrixPath) throw new HttpError(409, "read_only", `"${app.name}" uses a matrix file from flagmatrix.yml (${app.matrixPath}). Edit that file instead.`);
-    const admin = requireAdmin(ctx);
-    if (typeof ctx.lib.generateMatrix !== "function") throw new HttpError(501, "unavailable", "This build of FlagMatrix cannot generate versions yet (runner library is missing generateMatrix).");
-    const existing = await ctx.store.readMatrix(app.id);
-    const flows = app.flows?.length ? app.flows : existing?.flows ?? [];
-    if (!flows.length) throw new HttpError(400, "no_flow", "Add at least one flow (the steps a visitor takes) before generating versions.");
-    const environment = await environmentOf(ctx, app);
-    const result = await flagsmithCall(() => ctx.lib.generateMatrix({
-      admin, environmentKey: environment.key, appUrl: app.url,
-      browserApiUrl: app.flagsmith?.browserApiUrl ?? ctx.config.flagsmith.browserApiUrl,
-      flows, features: body.features ?? app.generate?.features ?? [], mobile: body.mobile ?? app.generate?.mobile ?? true,
-      name: app.name, sourceMatrix: existing ?? undefined,
-    }));
-    await ctx.store.writeMatrix(app.id, result.matrix);
-    catalogCache.delete(app.id);
+    const result = await generateFor(ctx, app, body);
     return ok({ ...(await appDetail(ctx, app)), warnings: result.warnings ?? [], notes: result.notes ?? [] });
   });
 

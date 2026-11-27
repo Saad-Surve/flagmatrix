@@ -149,12 +149,15 @@ export class FlagsmithAdmin {
   async describeEnvironment(environmentKey: string): Promise<EnvironmentCatalog> {
     const environment = await this.environmentByKey(environmentKey);
     const warnings: string[] = [];
-    const [features, states, featureSegments, segments] = await Promise.all([
+    const [features, states, segments] = await Promise.all([
       this.list(`projects/${environment.projectId}/features/`),
       this.list(`features/featurestates/?environment=${environment.id}`),
-      this.list(`features/feature-segments/?environment=${environment.id}`),
       this.list(`projects/${environment.projectId}/segments/`),
     ]);
+    // Flagsmith requires `feature` on this endpoint, so ask once per feature.
+    const featureSegments = (await Promise.all(features.map((f) =>
+      this.list(`features/feature-segments/?environment=${environment.id}&feature=${f.id}`)
+        .then((rows): Json[] => rows.map((row) => ({ ...row, feature: row.feature ?? f.id })))))).flat();
 
     const live = states.filter((s) => !s.deleted_at && !s.identity);
     const latest = (rows: Json[]): Json | undefined => [...rows].sort((a, b) => (b.version ?? 0) - (a.version ?? 0))[0];

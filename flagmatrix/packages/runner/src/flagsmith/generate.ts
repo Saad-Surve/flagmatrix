@@ -138,7 +138,10 @@ function describePersona(persona: Persona, segments: Map<string, { description?:
   if (!persona.segment) return "Users who are in none of your segments";
   const segment = segments.get(persona.segment);
   if (!segment) return `Users in segment ${persona.segment}`;
-  return segment.description ?? `Users where ${segment.plainEnglish}`;
+  // A short segment description ("Free-plan customers in metro cities") reads best in a tile sentence;
+  // a long one is documentation, so fall back to the rule in plain English.
+  const short = segment.description && segment.description.length <= 60 && !/[.;]\s/.test(segment.description.trim());
+  return short ? segment.description!.trim().replace(/\.$/, "") : `Users where ${segment.plainEnglish}`;
 }
 
 /** The persona in the most segments, combined with the first non-control experiment variant (else the first non-control flag value). */
