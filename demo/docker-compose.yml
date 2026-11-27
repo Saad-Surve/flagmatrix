@@ -195,6 +195,7 @@ services:
       FLAGMATRIX_PUBLIC_URL: http://flagmatrix.demo.internal:4000
     volumes:
       - ./flagmatrix.yml:/config/flagmatrix.yml:ro
+      - ./matrices:/config/matrices:ro   # only used if `matrix:` is enabled in flagmatrix.yml
       - flagmatrix-data:/data
       - secrets:/run/flagmatrix:ro
     ports:
