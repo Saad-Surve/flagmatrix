@@ -1,5 +1,5 @@
 import type { Dimension, ExperimentImpact, FailureKind, Plan, SlotResult } from "@flagmatrix/contracts";
-import { resolveAdminConfig, type AdminConfig } from "./credentials.js";
+import { adminFetch, resolveAdminConfig, type AdminConfig } from "./credentials.js";
 
 /** A running Flagsmith experiment, reduced to what the integrity check needs. */
 export interface ExperimentDef {
@@ -128,9 +128,8 @@ export async function fetchRunningExperiments(
  */
 export async function fetchExperiments(admin: AdminConfig, environmentKey: string): Promise<ExperimentDef[]> {
   const base = `${admin.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/experiments/`;
-  const headers = { Authorization: `Token ${admin.token}` };
   const get = async (url: URL): Promise<unknown> => {
-    const response = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(5000) });
+    const response = await adminFetch(admin, url, { redirect: "error", signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(`Flagsmith experiments returned HTTP ${response.status}`);
     return response.json();
   };

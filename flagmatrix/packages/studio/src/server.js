@@ -180,24 +180,24 @@ export function createStudio(options = {}) {
       const who = state.active.appName ? ` for ${state.active.appName}` : "";
       throw new HttpError(409, "busy", `A run${who} is already in progress. FlagMatrix runs one at a time; try again when it finishes.`);
     }
-    const stored = await loadMatrix(ctx, app);
-    if (!stored) throw new HttpError(409, "no_matrix", `"${app.name}" has no versions to test yet. Generate them from Flagsmith first.`);
-    const environment = await environmentOf(ctx, app).catch((error) => { if (app.flagsmith?.environmentKey || error.code !== "missing_token") throw error; return null; });
-    const matrix = materialise(ctx, stored, app, environment?.key, { strategy, mobile });
-    const flow = flowId ?? matrix.flows?.[0]?.id;
-    if (!matrix.flows?.some((f) => f.id === flow)) throw new HttpError(400, "unknown_flow", `This app has no flow called "${flowId}".`);
-    if (state.active) throw new HttpError(409, "busy", "A run is already in progress.");
-
-    const run = { appId: app.id, appName: app.name, flowId: flow, runId: null, startedAt: new Date().toISOString() };
-    state.active = run;
-    live.lastAppId = app.id;
+    const run = { appId: app.id, appName: app.name, flowId: flowId ?? null, runId: null, startedAt: new Date().toISOString() };
+    state.active = run; // claim the single flight before any await
     let promise;
     try {
-      promise = ctx.engine.run(matrix, { flowId: flow, environmentKey: environment?.key, admin: ctx.adminConfig ?? undefined });
-    } catch (error) {
-      state.active = null;
-      throw new HttpError(400, "invalid_matrix", `This app's versions can't be run: ${errorText(error)}`);
-    }
+      const stored = await loadMatrix(ctx, app);
+      if (!stored) throw new HttpError(409, "no_matrix", `"${app.name}" has no versions to test yet. Generate them from Flagsmith first.`);
+      const environment = await environmentOf(ctx, app).catch((error) => { if (app.flagsmith?.environmentKey || error.code !== "missing_token") throw error; return null; });
+      const matrix = materialise(ctx, stored, app, environment?.key, { strategy, mobile });
+      const flow = flowId ?? matrix.flows?.[0]?.id;
+      if (!matrix.flows?.some((f) => f.id === flow)) throw new HttpError(400, "unknown_flow", `This app has no flow called "${flowId}".`);
+      run.flowId = flow;
+      live.lastAppId = app.id;
+      try {
+        promise = ctx.engine.run(matrix, { flowId: flow, environmentKey: environment?.key, admin: ctx.adminConfig ?? undefined });
+      } catch (error) {
+        throw new HttpError(400, "invalid_matrix", `This app's versions can't be run: ${errorText(error)}`);
+      }
+    } catch (error) { state.active = null; throw error; }
     for (let i = 0; i < 20 && !run.runId; i++) await sleep(25); // run_queued normally arrives synchronously
     const done = Promise.resolve(promise).then(async (report) => {
       try { await ctx.history.save(app.id, report); } catch (error) { console.error(`flagmatrix: could not save run history: ${errorText(error)}`); }
@@ -497,15 +497,13 @@ export function createStudio(options = {}) {
     const secrets = await ctx.store.secrets();
     const secret = secrets[app.id]?.secret ?? randomBytes(24).toString("hex");
     const url = `${ctx.publicUrl}/api/flagsmith-webhook`;
-    const fetchImpl = options.fetch ?? fetch;
+    const endpoint = `${ctx.adminConfig.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environment.key)}/webhooks/`;
+    const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, enabled: true, secret }), signal: AbortSignal.timeout(10_000) };
     let response;
     try {
-      response = await fetchImpl(`${ctx.adminConfig.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environment.key)}/webhooks/`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Token ${ctx.adminConfig.token}` },
-        body: JSON.stringify({ url, enabled: true, secret }),
-        signal: AbortSignal.timeout(10_000),
-      });
+      response = ctx.lib.adminFetch
+        ? await ctx.lib.adminFetch(ctx.adminConfig, endpoint, init)
+        : await fetch(endpoint, { ...init, headers: { ...init.headers, authorization: `Token ${ctx.adminConfig.token}` } });
     } catch (error) {
       throw new HttpError(502, "flagsmith_unreachable", `Could not reach Flagsmith at ${ctx.adminConfig.apiUrl}: ${errorText(error)}`);
     }

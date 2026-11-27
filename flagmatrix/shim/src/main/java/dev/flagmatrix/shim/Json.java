@@ -106,13 +106,14 @@ final class Json {
 
     JsLikeEscapes() {
       table = CharacterEscapes.standardAsciiEscapesForJSON();
+      table[0x7f] = 0; // JS leaves DEL alone
       for (int c = 0; c < 0x20; c++) if (table[c] == CharacterEscapes.ESCAPE_STANDARD) table[c] = CharacterEscapes.ESCAPE_CUSTOM;
     }
 
     @Override public int[] getEscapeCodesForAscii() { return table; }
 
     @Override public SerializableString getEscapeSequence(int ch) {
-      return new SerializedString(String.format("\\u%04x", ch));
+      return ch < 0x20 ? new SerializedString(String.format("\\u%04x", ch)) : null;
     }
   }
 

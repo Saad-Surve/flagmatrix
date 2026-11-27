@@ -1,5 +1,5 @@
 import type { Verification } from "@flagmatrix/contracts";
-import { resolveAdminConfig, usableEnvironmentKey, type AdminConfig } from "./credentials.js";
+import { adminFetch, resolveAdminConfig, usableEnvironmentKey, type AdminConfig } from "./credentials.js";
 
 export { usableEnvironmentKey };
 
@@ -26,12 +26,12 @@ export async function fetchVerification(options: VerificationOptions = {}): Prom
 export async function fetchVerificationSnapshot({ env = process.env, countExperimentEvents, environmentKey: preferredKey, admin: preferredAdmin }: VerificationOptions = {}) {
   const { admin, environmentKey } = resolveAdminConfig(env, preferredKey, preferredAdmin);
   if (!admin || !environmentKey) return undefined;
-  const { apiUrl: adminUrl, token } = admin;
-  const counter = countExperimentEvents ?? (() => countWarehouseEvents(adminUrl, environmentKey, token));
+  const adminUrl = admin.apiUrl;
+  const counter = countExperimentEvents ?? (() => countWarehouseEvents(admin, environmentKey));
 
   try {
     const url = new URL(`${adminUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/identities/?q=fm:`);
-    const previewIdentitiesStored = await countPreviewIdentities(url, token);
+    const previewIdentitiesStored = await countPreviewIdentities(url, admin);
     const experimentEvents = await counter();
     if (!Number.isSafeInteger(experimentEvents) || experimentEvents < 0) throw new Error("Invalid experiment event count");
     return { checkedAt: new Date().toISOString(), previewIdentitiesStored, experimentEvents };
@@ -41,7 +41,7 @@ export async function fetchVerificationSnapshot({ env = process.env, countExperi
   }
 }
 
-async function countPreviewIdentities(firstPage: URL, token: string): Promise<number> {
+async function countPreviewIdentities(firstPage: URL, admin: AdminConfig): Promise<number> {
   const visited = new Set<string>();
   const signal = AbortSignal.timeout(5000);
   let pageUrl: URL | null = firstPage;
@@ -51,7 +51,7 @@ async function countPreviewIdentities(firstPage: URL, token: string): Promise<nu
       throw new Error("Invalid Flagsmith identities pagination link");
     }
     visited.add(pageUrl.href);
-    const response = await fetch(pageUrl, { headers: { Authorization: `Token ${token}` }, redirect: "error", signal });
+    const response = await adminFetch(admin, pageUrl, { redirect: "error", signal });
     if (!response.ok) throw new Error(`Flagsmith identities returned HTTP ${response.status}`);
     const page = await response.json() as { results?: Array<{ identifier?: unknown }>; next?: unknown } | null;
     if (!Array.isArray(page?.results)) throw new Error("Invalid Flagsmith identities response");
@@ -69,9 +69,9 @@ async function countPreviewIdentities(firstPage: URL, token: string): Promise<nu
  * Total experiment events Flagsmith's warehouse has received for the
  * environment. The before/after difference is the run's experimentEventsDelta.
  */
-export async function countWarehouseEvents(adminUrl: string, environmentKey: string, token: string): Promise<number> {
-  const url = `${adminUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/warehouse-connections/`;
-  const response = await fetch(url, { headers: { Authorization: `Token ${token}` }, signal: AbortSignal.timeout(5000) });
+export async function countWarehouseEvents(admin: AdminConfig, environmentKey: string): Promise<number> {
+  const url = `${admin.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/warehouse-connections/`;
+  const response = await adminFetch(admin, url, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`Flagsmith warehouse connections returned HTTP ${response.status}`);
   const body = await response.json() as Array<{ total_events_received?: number | null }> | { results?: Array<{ total_events_received?: number | null }> };
   const connections = Array.isArray(body) ? body : body.results ?? [];

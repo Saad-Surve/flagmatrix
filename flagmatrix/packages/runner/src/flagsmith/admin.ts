@@ -3,6 +3,7 @@
  * `describeEnvironment()` assembles everything FlagMatrix needs to know about one
  * environment (features, segments in plain English, experiments).
  */
+import { adminFetch, type AuthScheme } from "../credentials.js";
 import { fetchExperiments } from "../experiments.js";
 import { describeSegment } from "./describe.js";
 import type { Rule } from "./derive.js";
@@ -83,8 +84,10 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 export class FlagsmithAdmin {
   private readonly apiUrl: URL;
   private readonly token: string;
+  private readonly authScheme?: AuthScheme;
 
-  constructor(options: { apiUrl: string; token: string }) {
+  constructor(options: { apiUrl: string; token: string; authScheme?: AuthScheme }) {
+    this.authScheme = options.authScheme;
     this.apiUrl = new URL(options.apiUrl.replace(/\/+$/, "") + "/");
     this.token = options.token;
   }
@@ -201,7 +204,7 @@ export class FlagsmithAdmin {
 
     let experiments: CatalogExperiment[] = [];
     try {
-      experiments = (await fetchExperiments({ apiUrl: this.baseUrl, token: this.token }, environment.apiKey)).map((e) => ({
+      experiments = (await fetchExperiments({ apiUrl: this.baseUrl, token: this.token, authScheme: this.authScheme }, environment.apiKey)).map((e) => ({
         id: e.id,
         name: e.name,
         feature: e.featureName,
@@ -229,7 +232,7 @@ export class FlagsmithAdmin {
   private async request(url: URL): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetch(url, { headers: { authorization: `Token ${this.token}`, accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+      response = await adminFetch({ token: this.token, authScheme: this.authScheme }, url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
     } catch (error) {
       const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : error instanceof Error ? error.message : String(error);
       throw new FlagsmithAdminError(`Could not reach Flagsmith at ${this.baseUrl}: ${cause}`, "unreachable");

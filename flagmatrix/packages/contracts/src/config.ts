@@ -41,6 +41,8 @@ export const Config = z.object({
     apiUrl: HttpUrl.optional(),
     adminToken: z.string().min(1).optional(),
     adminTokenFile: z.string().min(1).optional(),
+    /** Authorization scheme for the admin credential; default auto (a key containing "." is an Organisation API key). */
+    adminAuthScheme: z.enum(["Token", "Api-Key"]).optional(),
     browserApiUrl: HttpUrl.optional(),
   }).default({}),
   runner: z.object({

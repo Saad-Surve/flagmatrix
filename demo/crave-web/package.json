@@ -1,13 +1,11 @@
 {
-  "name": "@flagmatrix/crave",
-  "version": "0.1.0",
+  "name": "crave-web",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node --check src/server.js",
-    "typecheck": "node --check src/server.js",
-    "test": "node --test src/*.test.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test src/*.test.js"
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.6.0",

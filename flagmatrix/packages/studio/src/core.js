@@ -23,11 +23,12 @@ export async function loadLib() {
     generateMatrix: runner.generateMatrix,
     generatePlan: runner.generatePlan,
     RunHistory: runner.RunHistory,
+    adminFetch: runner.adminFetch, // optional: picks the right Authorization scheme (Token / Api-Key)
     parseMatrix: contracts.parseMatrix,
     parseFlows: (flows) => contracts.Flow.array().parse(flows),
   };
   const missing = [];
-  for (const [name, value] of Object.entries(lib)) if (value === undefined) missing.push(name);
+  for (const [name, value] of Object.entries(lib)) if (value === undefined && name !== "adminFetch") missing.push(name);
   lib.missing = missing;
   return lib;
 }

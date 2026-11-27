@@ -7,7 +7,7 @@ import path from "node:path";
 import { parse as parseYaml, YAMLParseError } from "yaml";
 import { Config, type Flow } from "@flagmatrix/contracts";
 import { parseConnectHeaders } from "./browser.js";
-import { readTokenFile } from "./credentials.js";
+import { parseAuthScheme, readTokenFile, type AuthScheme } from "./credentials.js";
 
 export const DEFAULT_FLAGSMITH_API_URL = "http://localhost:8000/api/v1";
 export const DEFAULT_SHIM_URL = "http://localhost:4001";
@@ -51,6 +51,8 @@ export interface ResolvedConfig {
     adminApiUrl: string;
     /** Admin token, already read from its file when a file was configured. */
     adminToken?: string;
+    /** Explicit Authorization scheme (FLAGSMITH_ADMIN_AUTH_SCHEME / adminAuthScheme); absent = auto. */
+    adminAuthScheme?: AuthScheme;
     /** Flagsmith URL as the app's browser code sees it. */
     browserApiUrl: string;
   };
@@ -153,6 +155,13 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     } else adminToken = file.flagsmith.adminToken;
   }
 
+  let adminAuthScheme: AuthScheme | undefined = file.flagsmith.adminAuthScheme;
+  const schemeRaw = env.FLAGSMITH_ADMIN_AUTH_SCHEME?.trim();
+  if (schemeRaw) {
+    adminAuthScheme = parseAuthScheme(schemeRaw);
+    if (!adminAuthScheme) issues.push(`env FLAGSMITH_ADMIN_AUTH_SCHEME: must be Token or Api-Key (got "${schemeRaw}")`);
+  }
+
   const workersRaw = env.FLAGMATRIX_MAX_WORKERS?.trim();
   let maxWorkers = file.runner.maxWorkers ?? 4;
   if (workersRaw) {
@@ -205,7 +214,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   return {
     ...(configPath ? { configPath } : {}),
     baseDir,
-    flagsmith: { apiUrl, adminApiUrl, ...(adminToken ? { adminToken } : {}), browserApiUrl },
+    flagsmith: { apiUrl, adminApiUrl, ...(adminToken ? { adminToken } : {}), ...(adminAuthScheme ? { adminAuthScheme } : {}), browserApiUrl },
     runner: {
       maxWorkers,
       ...(env.FLAGMATRIX_CHROMIUM_PATH?.trim() || file.runner.chromiumPath ? { chromiumPath: env.FLAGMATRIX_CHROMIUM_PATH?.trim() || file.runner.chromiumPath } : {}),
