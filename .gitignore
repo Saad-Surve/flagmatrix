@@ -11,3 +11,4 @@ flagmatrix-report/
 test-results/
 playwright-report/
 .DS_Store
+target/
