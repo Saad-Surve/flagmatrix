@@ -3,6 +3,7 @@
  * learns what each slot means. See CONTRACTS.md §4 for the full flow.
  *
  *   runner ──PUT  /__flagmatrix/plan (Plan)──────────────▶ shim   (before a run; resets stats)
+ *   Crave   ──GET  /__flagmatrix/plan────────────────────▶ shim   (SSR fallback config for fm_slot)
  *   browser ─ x-flagmatrix-slot: slot_3 ─────────────────▶ shim   (added by context.route, shim origin only)
  *   browser ─ cookie fm_slot=slot_3 ─▶ Crave server ─ identity fm:slot_3:<user> ─▶ shim  (SSR)
  *
@@ -50,9 +51,10 @@ export const CORS_ALLOW_HEADERS = ["content-type", "x-environment-key", SLOT_HEA
 // --- Shim control endpoints -------------------------------------------------
 
 /**
- * PUT a Plan here before a run; DELETE to clear it. The shim holds exactly ONE
- * active plan: a PUT replaces the previous plan and resets ShimStats to zero.
- * The runner's single-flight queue keeps runs from overlapping.
+ * PUT a Plan here before a run; GET to read it for server-side preview config;
+ * DELETE to clear it. The shim holds exactly ONE active plan: a PUT replaces
+ * the previous plan and resets ShimStats to zero. The runner's single-flight
+ * queue keeps runs from overlapping.
  */
 export const SHIM_PLAN_PATH = "/__flagmatrix/plan";
 

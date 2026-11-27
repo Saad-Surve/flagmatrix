@@ -1,0 +1,12 @@
+{
+  "name": "@flagmatrix/crave",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/server.js",
+    "typecheck": "node --check src/server.js",
+    "test": "node --test src/*.test.js",
+    "start": "node src/server.js"
+  }
+}

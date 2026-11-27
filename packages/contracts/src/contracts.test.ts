@@ -80,7 +80,7 @@ function report(overrides: Partial<RunReport> = {}): RunReport {
 
 test("crave example matrix parses and fills defaults", () => {
   const m = parseMatrix(example);
-  assert.equal(m.dimensions.length, 2);
+  assert.equal(m.dimensions.length, 3);
   assert.equal(m.strategy.mode, "auto");
   assert.equal(m.strategy.exhaustiveMax, 6);
   assert.equal(m.viewport.isMobile, false);

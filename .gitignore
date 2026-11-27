@@ -6,6 +6,8 @@ dist/
 .env.*
 !.env.example
 flagmatrix-report/
+**/flagmatrix-report/
+**/artifacts/
 test-results/
 playwright-report/
 .DS_Store

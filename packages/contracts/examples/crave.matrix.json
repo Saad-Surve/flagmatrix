@@ -13,7 +13,8 @@
       "label": "User type",
       "values": [
         { "id": "free_metro", "label": "Free Metro", "traits": { "plan": "free", "city_tier": "metro", "beta_opt_in": false } },
-        { "id": "pro", "label": "Pro", "traits": { "plan": "pro", "city_tier": "metro", "beta_opt_in": false } }
+        { "id": "pro", "label": "Pro", "traits": { "plan": "pro", "city_tier": "metro", "beta_opt_in": false } },
+        { "id": "vip_beta", "label": "VIP Beta", "traits": { "plan": "free", "city_tier": "metro", "beta_opt_in": true } }
       ]
     },
     {
@@ -23,7 +24,18 @@
       "feature": "checkout_flow",
       "values": [
         { "id": "classic", "label": "Classic", "enabled": true, "value": "classic", "control": true },
-        { "id": "express_sheet", "label": "Express Sheet", "enabled": true, "value": "express_sheet" }
+        { "id": "express_sheet", "label": "Express Sheet", "enabled": true, "value": "express_sheet" },
+        { "id": "split_pay", "label": "Split Pay", "enabled": true, "value": "split_pay" }
+      ]
+    },
+    {
+      "id": "delivery_eta",
+      "kind": "flag",
+      "label": "Delivery config",
+      "feature": "delivery_eta_mode",
+      "values": [
+        { "id": "standard", "label": "Standard · 38 min", "enabled": true, "value": "{\"etaMins\":38,\"fee\":0,\"label\":\"Standard\"}", "control": true },
+        { "id": "metro_express", "label": "Metro · 18 min", "enabled": true, "value": "{\"etaMins\":18,\"fee\":29,\"label\":\"Express\"}" }
       ]
     }
   ],
@@ -31,7 +43,7 @@
   "extraTiles": [
     {
       "viewport": { "id": "mobile", "label": "Mobile", "width": 390, "height": 844, "isMobile": true },
-      "picks": { "persona": "free_metro", "checkout_flow": "express_sheet" }
+      "picks": { "persona": "free_metro", "checkout_flow": "express_sheet", "delivery_eta": "metro_express" }
     }
   ],
   "flows": [
@@ -46,5 +58,6 @@
         { "action": "expectVisible", "target": { "testId": "order-confirmed" }, "label": "Order confirmed" }
       ]
     }
-  ]
+  ],
+  "strategy": { "mode": "auto", "exhaustiveMax": 6 }
 }

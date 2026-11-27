@@ -1,0 +1,11 @@
+{$SITE_DOMAIN:localhost} {
+  reverse_proxy studio:4000
+}
+
+crave.{$SITE_DOMAIN:localhost} {
+  reverse_proxy crave:3000
+}
+
+flagsmith.{$SITE_DOMAIN:localhost} {
+  reverse_proxy flagsmith:8000
+}

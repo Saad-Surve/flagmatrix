@@ -1,0 +1,44 @@
+name: FlagMatrix demo check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checkout-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm test
+      - name: Start the demo app and Safe Shim
+        run: |
+          npm run start --workspace @flagmatrix/shim > /tmp/flagmatrix-shim.log 2>&1 &
+          FLAGMATRIX_SHIM_URL=http://127.0.0.1:4001 FLAGSMITH_API_URL=http://127.0.0.1:4001/api/v1 npm run start --workspace @flagmatrix/crave > /tmp/flagmatrix-crave.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4001/__flagmatrix/health && curl --fail --silent http://127.0.0.1:3000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/flagmatrix-shim.log
+          cat /tmp/flagmatrix-crave.log
+          exit 1
+      - name: Prove the demo checkout obstruction is detected
+        run: >-
+          npm exec --workspace @flagmatrix/cli -- flagmatrix check
+          --url http://127.0.0.1:3000
+          --matrix ../contracts/examples/crave.matrix.json
+          --shim-url http://127.0.0.1:4001
+          --report flagmatrix-report/report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flagmatrix-report
+          path: packages/cli/flagmatrix-report/report.html

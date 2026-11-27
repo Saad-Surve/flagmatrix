@@ -1,0 +1,32 @@
+{
+  "name": "@flagmatrix/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prebuild": "npm run build --workspace @flagmatrix/contracts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretypecheck": "npm run build --workspace @flagmatrix/contracts",
+    "test": "npm run build && node --test dist/*.test.js",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@flagmatrix/contracts": "0.1.0",
+    "playwright": "^1.56.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.6.0"
+  }
+}

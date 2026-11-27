@@ -10,9 +10,9 @@ x-flagsmith-env: &flagsmith-env
   USE_POSTGRES_FOR_ANALYTICS: 'true' # Store API and Flag Analytics data in Postgres
   ENVIRONMENT: production # set to 'production' in production.
   DJANGO_ALLOWED_HOSTS: '*' # Change this in production
-  FLAGSMITH_DOMAIN: localhost:8000 # Change this in production
-  DJANGO_SECRET_KEY: secret # Change this in production
-  WAREHOUSE_CREDENTIALS_SECRET: secret # Change this in production
+  FLAGSMITH_DOMAIN: ${FLAGSMITH_DOMAIN:-localhost:8000} # Change this in production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-demo-secret-change-before-deploy}
+  WAREHOUSE_CREDENTIALS_SECRET: ${WAREHOUSE_CREDENTIALS_SECRET:-local-demo-warehouse-secret-change-before-deploy}
   # PREVENT_SIGNUP: 'true' # Uncomment to prevent any additional signups
   # ALLOW_REGISTRATION_WITHOUT_INVITE: 'true' # Uncomment and set to false to only allow signups via invitations
 
@@ -40,6 +40,9 @@ x-flagsmith-env: &flagsmith-env
 
 volumes:
   pgdata:
+  runner-artifacts:
+  caddy-data:
+  caddy-config:
 
 services:
   postgres:
@@ -76,7 +79,7 @@ services:
     environment:
       <<: *flagsmith-env
     ports:
-      - 8000:8000
+      - "127.0.0.1:8000:8000"
     depends_on:
       migrate-db:
         condition: service_completed_successfully
@@ -88,10 +91,118 @@ services:
     environment:
       <<: *flagsmith-env
     ports:
-      - 8001:8000
+      - "127.0.0.1:8001:8000"
     depends_on:
       migrate-db:
         condition: service_completed_successfully
     command: run-task-processor
+
+  crave:
+    build:
+      context: .
+      dockerfile: apps/crave/Dockerfile
+    environment:
+      PORT: 3000
+      FLAGMATRIX_SHIM_URL: http://shim:4001
+      FLAGSMITH_API_URL: http://shim:4001/api/v1
+      FLAGSMITH_BROWSER_API_URL: http://flagsmith:8000/api/v1
+      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-demo-environment-key}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - shim
+
+  shim:
+    build:
+      context: .
+      dockerfile: packages/shim/Dockerfile
+    environment:
+      PORT: 4001
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:4000
+    ports:
+      - "127.0.0.1:4001:4001"
+    depends_on:
+      - flagsmith
+
+  runner:
+    build:
+      context: .
+      dockerfile: packages/runner/Dockerfile
+    environment:
+      PORT: 4002
+      APP_BASE_URL: http://crave:3000
+      FLAGMATRIX_SHIM_URL: http://shim:4001
+      ARTIFACTS_DIR: /app/artifacts
+      MAX_WORKERS: 4
+    ports:
+      - "127.0.0.1:4002:4002"
+    volumes:
+      - runner-artifacts:/app/artifacts
+    depends_on:
+      - crave
+      - shim
+
+  studio:
+    build:
+      context: .
+      dockerfile: packages/studio/Dockerfile
+    environment:
+      PORT: 4000
+      RUNNER_URL: http://runner:4002
+      CRAVE_PUBLIC_URL: ${CRAVE_PUBLIC_URL:-http://localhost:3000}
+      FLAGSMITH_PUBLIC_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      - runner
+
+  flagmatrix-check:
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: packages/cli/Dockerfile
+    environment:
+      FLAGMATRIX_SHIM_URL: http://shim:4001
+      APP_BASE_URL: http://crave:3000
+    command:
+      - npm
+      - exec
+      - --workspace
+      - "@flagmatrix/cli"
+      - flagmatrix
+      - check
+      - --
+      - --url
+      - http://crave:3000
+      - --matrix
+      - packages/contracts/examples/crave.matrix.json
+      - --shim-url
+      - http://shim:4001
+      - --report
+      - /reports/flagmatrix-report.html
+    volumes:
+      - ./flagmatrix-report:/reports
+    depends_on:
+      - crave
+      - shim
+
+  caddy:
+    profiles: ["tls"]
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - studio
+      - crave
+      - runner
 
   
