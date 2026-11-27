@@ -1,19 +1,16 @@
-import { readFileSync } from "node:fs";
 import type { Verification } from "@flagmatrix/contracts";
+import { resolveAdminConfig, usableEnvironmentKey, type AdminConfig } from "./credentials.js";
+
+export { usableEnvironmentKey };
 
 export interface VerificationOptions {
   env?: NodeJS.ProcessEnv;
   countExperimentEvents?: () => Promise<number>;
   experimentEventsBefore?: number;
-  /** The run's matrix.flagsmith.environmentKey; used when set and not a placeholder. */
+  /** The run's environment key; used when set and not a placeholder. */
   environmentKey?: string;
-}
-
-/** Seeder placeholders and blanks never identify a real Flagsmith environment. */
-export function usableEnvironmentKey(key: string | undefined | null): string | undefined {
-  const trimmed = key?.trim();
-  if (!trimmed || /^(REPLACED_BY_SEEDER|REPLACE_ME|CHANGE_ME|YOUR_.*|<.*>)$/i.test(trimmed)) return undefined;
-  return trimmed;
+  /** Per-run admin API credentials; falls back to FLAGSMITH_* env vars. */
+  admin?: AdminConfig;
 }
 
 export async function fetchVerification(options: VerificationOptions = {}): Promise<Verification | undefined> {
@@ -26,9 +23,10 @@ export async function fetchVerification(options: VerificationOptions = {}): Prom
   };
 }
 
-export async function fetchVerificationSnapshot({ env = process.env, countExperimentEvents, environmentKey: preferredKey }: VerificationOptions = {}) {
-  const { adminUrl, token, environmentKey } = resolveAdminConfig(env, preferredKey);
-  if (!adminUrl || !token || !environmentKey) return undefined;
+export async function fetchVerificationSnapshot({ env = process.env, countExperimentEvents, environmentKey: preferredKey, admin: preferredAdmin }: VerificationOptions = {}) {
+  const { admin, environmentKey } = resolveAdminConfig(env, preferredKey, preferredAdmin);
+  if (!admin || !environmentKey) return undefined;
+  const { apiUrl: adminUrl, token } = admin;
   const counter = countExperimentEvents ?? (() => countWarehouseEvents(adminUrl, environmentKey, token));
 
   try {
@@ -65,28 +63,6 @@ async function countPreviewIdentities(firstPage: URL, token: string): Promise<nu
     pageUrl = page.next ? new URL(page.next, pageUrl) : null;
   }
   return count;
-}
-
-/**
- * The environment key is, in order: the run's matrix key (when real), the
- * FLAGSMITH_ENVIRONMENT_KEY env var, then the seed file. Admin config otherwise comes from env vars, or from the files the compose seeder writes
- * (FLAGMATRIX_SEED_FILE for the environment key, FLAGMATRIX_ADMIN_TOKEN_FILE for
- * the token) so nobody has to copy keys by hand.
- */
-export function resolveAdminConfig(env: NodeJS.ProcessEnv = process.env, preferredKey?: string): { adminUrl?: string; token?: string; environmentKey?: string } {
-  let token = env.FLAGSMITH_ADMIN_TOKEN;
-  let environmentKey = usableEnvironmentKey(preferredKey) ?? env.FLAGSMITH_ENVIRONMENT_KEY;
-  if (!token && env.FLAGMATRIX_ADMIN_TOKEN_FILE) {
-    try {
-      token = readFileSync(env.FLAGMATRIX_ADMIN_TOKEN_FILE, "utf8").match(/FLAGMATRIX_ADMIN_TOKEN=(\w+)/)?.[1];
-    } catch { /* not seeded yet */ }
-  }
-  if (!environmentKey && env.FLAGMATRIX_SEED_FILE) {
-    try {
-      environmentKey = (JSON.parse(readFileSync(env.FLAGMATRIX_SEED_FILE, "utf8")) as { environmentKey?: string }).environmentKey;
-    } catch { /* not seeded yet */ }
-  }
-  return { adminUrl: env.FLAGSMITH_ADMIN_API_URL, token, environmentKey };
 }
 
 /**

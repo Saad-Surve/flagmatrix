@@ -3,14 +3,14 @@ import test from "node:test";
 import {
   coerce, derivePersonas, dimensionLabel, evaluateSegment, labelValue, multivariateValues, regexWitness,
   remapExtraTiles, standardValues, valueId, type Segment,
-} from "./init.js";
+} from "./derive.js";
 
 const seg = (name: string, conds: Array<[string, string, string?]>): Segment => ({
   name,
   rules: [{ type: "ALL", conditions: [], rules: [{ type: "ALL", rules: [], conditions: conds.map(([property, operator, value]) => ({ property, operator, value })) }] }],
 });
 
-const crave: Segment[] = [
+const shop: Segment[] = [
   seg("free_metro_users", [["plan", "EQUAL", "free"], ["city_tier", "EQUAL", "metro"]]),
   seg("vip_beta", [["beta_opt_in", "EQUAL", "true"]]),
   seg("pro_members", [["plan", "EQUAL", "pro"]]),
@@ -23,8 +23,8 @@ test("coerce booleans and numbers", () => {
   assert.equal(coerce("metro"), "metro");
 });
 
-test("personas land in exactly their own segment (Crave)", () => {
-  const { personas, warnings } = derivePersonas(crave);
+test("personas land in exactly their own segment (shop segments)", () => {
+  const { personas, warnings } = derivePersonas(shop);
   assert.deepEqual(warnings, []);
   assert.deepEqual(personas.map((p) => p.id), ["free_metro_users", "vip_beta", "pro_members", "no_segment"]);
   const free = personas[0]!;
@@ -32,7 +32,7 @@ test("personas land in exactly their own segment (Crave)", () => {
   assert.equal(free.traits.city_tier, "metro");
   assert.equal(free.traits.beta_opt_in, false);
   for (const p of personas) {
-    const matched = crave.filter((s) => evaluateSegment(s, p.traits)).map((s) => s.name);
+    const matched = shop.filter((s) => evaluateSegment(s, p.traits)).map((s) => s.name);
     assert.deepEqual(matched, p.segment ? [p.segment] : []);
   }
   assert.equal(personas[1]!.traits.beta_opt_in, true);
@@ -129,7 +129,7 @@ test("extra tiles are remapped by unique prefix or dropped", () => {
 });
 
 test("extra tile picks are remapped by persona traits and only unmappable picks are dropped", () => {
-  const { personas } = derivePersonas(crave);
+  const { personas } = derivePersonas(shop);
   const dims = [
     { id: "persona", kind: "persona" as const, label: "U", values: personas.map((p) => ({ id: p.id, label: p.label, traits: p.traits })) },
     { id: "checkout", kind: "flag" as const, label: "C", feature: "checkout", values: [{ id: "classic", label: "Classic", enabled: true }, { id: "sheet", label: "Sheet", enabled: true }] },
@@ -141,7 +141,7 @@ test("extra tile picks are remapped by persona traits and only unmappable picks 
   const vp = { id: "mobile", label: "M", width: 390, height: 844, isMobile: true };
   const { tiles, warnings } = remapExtraTiles(
     [{ viewport: vp, picks: { persona: "cheap_city", checkout: "express_sheet", delivery_eta: "metro_express" } }],
-    dims, { sourceDimensions, segments: crave });
+    dims, { sourceDimensions, segments: shop });
   assert.equal(tiles.length, 1);
   assert.deepEqual(tiles[0]!.picks, { persona: "free_metro_users" });
   assert.equal(warnings.filter((w) => /dropped/.test(w)).length, 2);

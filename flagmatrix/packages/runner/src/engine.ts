@@ -27,7 +27,9 @@ import {
 } from "@flagmatrix/contracts";
 import { getFlow, generatePlan } from "./planner.js";
 import { computeExperimentImpacts, fetchRunningExperiments } from "./experiments.js";
-import { fetchVerification, fetchVerificationSnapshot, usableEnvironmentKey, type VerificationOptions } from "./verification.js";
+import { fetchVerification, fetchVerificationSnapshot, type VerificationOptions } from "./verification.js";
+import { usableEnvironmentKey, type AdminConfig } from "./credentials.js";
+import { openBrowser, parseConnectHeaders, type BrowserOptions } from "./browser.js";
 
 type SlotExecution = { result: SlotResult; failure?: Failure };
 
@@ -39,29 +41,63 @@ export interface EngineState {
   shimUrl: string;
 }
 
+export interface EngineOptions extends BrowserOptions {
+  /** Safe Shim URL. Default: FLAGMATRIX_SHIM_URL, else http://localhost:4001. */
+  shimUrl?: string;
+  /** Where screenshots are written. Default: $FLAGMATRIX_DATA_DIR/artifacts, else ./.flagmatrix/artifacts. */
+  artifactsDir?: string;
+  /** Parallel browser contexts. Default: FLAGMATRIX_MAX_WORKERS, else 4. */
+  maxWorkers?: number;
+  /** Flagsmith URL as the app's browser code sees it; overrides matrix.flagsmith.apiUrl when set. Default: FLAGSMITH_BROWSER_API_URL. */
+  browserFlagsmithUrl?: string;
+  /** Default admin credentials for verification and experiment lookup (a per-run `admin` wins). Default: FLAGSMITH_* env vars. */
+  admin?: AdminConfig;
+  /** Overrides where the browsers reach the app (matrix.app.baseUrl). */
+  appUrl?: string;
+  countExperimentEvents?: VerificationOptions["countExperimentEvents"];
+}
+
+export interface RunOptions {
+  flowId?: string;
+  /** Flagsmith environment key used for verification and experiment lookup. Default: matrix.flagsmith.environmentKey, then FLAGSMITH_ENVIRONMENT_KEY. */
+  environmentKey?: string;
+  /** Admin API credentials for this run. Default: the engine's `admin`, then FLAGSMITH_* env vars. */
+  admin?: AdminConfig;
+}
+
 export class RunnerEngine extends EventEmitter {
   private queue: Array<() => Promise<void>> = [];
   private running = false;
   private activeRunId: string | null = null;
   private lastReport: RunReport | null = null;
   private readonly countExperimentEvents?: VerificationOptions["countExperimentEvents"];
+  private readonly browserOptions: BrowserOptions;
+  private readonly defaultAdmin?: AdminConfig;
   readonly shimUrl: string;
   readonly artifactsDir: string;
+  readonly maxWorkers: number;
+  readonly browserFlagsmithUrl?: string;
   readonly appUrl?: string;
 
-  constructor(options: {
-    shimUrl?: string;
-    artifactsDir?: string;
-    appUrl?: string;
-    countExperimentEvents?: VerificationOptions["countExperimentEvents"];
-  } = {}) {
+  constructor(options: EngineOptions = {}) {
     super();
     this.shimUrl = resolveShimUrl(options.shimUrl, {
       ...process.env,
       [SHIM_URL_ENV]: process.env[SHIM_URL_ENV] ?? "http://localhost:4001",
     });
-    this.artifactsDir = path.resolve(options.artifactsDir ?? process.env.ARTIFACTS_DIR ?? "artifacts");
-    this.appUrl = options.appUrl ?? process.env.APP_BASE_URL;
+    const dataDir = process.env.FLAGMATRIX_DATA_DIR;
+    this.artifactsDir = path.resolve(options.artifactsDir ?? (dataDir ? path.join(dataDir, "artifacts") : path.join(".flagmatrix", "artifacts")));
+    this.appUrl = options.appUrl;
+    const envWorkers = Number(process.env.FLAGMATRIX_MAX_WORKERS);
+    const workers = options.maxWorkers ?? (Number.isInteger(envWorkers) && envWorkers > 0 ? envWorkers : 4);
+    this.maxWorkers = Math.max(1, Math.floor(workers));
+    this.browserFlagsmithUrl = options.browserFlagsmithUrl ?? (process.env.FLAGSMITH_BROWSER_API_URL?.trim() || undefined);
+    this.defaultAdmin = options.admin;
+    this.browserOptions = {
+      chromiumPath: options.chromiumPath ?? (process.env.FLAGMATRIX_CHROMIUM_PATH?.trim() || undefined),
+      browserWsEndpoint: options.browserWsEndpoint ?? (process.env.FLAGMATRIX_BROWSER_WS_ENDPOINT?.trim() || undefined),
+      browserConnectHeaders: options.browserConnectHeaders ?? parseConnectHeaders(process.env.FLAGMATRIX_BROWSER_CONNECT_HEADERS),
+    };
     this.countExperimentEvents = options.countExperimentEvents;
   }
 
@@ -75,7 +111,9 @@ export class RunnerEngine extends EventEmitter {
     };
   }
 
-  run(input: unknown, flowId?: string): Promise<RunReport> {
+  /** Runs one flow across every tile of the matrix. A plain string as 2nd argument is the flow id. */
+  run(input: unknown, runOptions: RunOptions | string = {}): Promise<RunReport> {
+    const { flowId, environmentKey, admin }: RunOptions = typeof runOptions === "string" ? { flowId: runOptions } : runOptions;
     const parsedMatrix = parseMatrix(input);
     if (parsedMatrix.dimensions.length > 8) throw new Error("A matrix can contain at most 8 dimensions.");
     if (parsedMatrix.dimensions.some((dimension) => dimension.values.length > 20)) {
@@ -88,7 +126,7 @@ export class RunnerEngine extends EventEmitter {
     }
     // Deployment overrides: where the runner's browsers reach the app, and the
     // Flagsmith URL the app's browser code uses (rerouted to the shim in tiles).
-    const browserFlagsmithUrl = process.env.FLAGSMITH_BROWSER_API_URL;
+    const browserFlagsmithUrl = this.browserFlagsmithUrl;
     const matrix = this.appUrl || browserFlagsmithUrl
       ? parseMatrix({
         ...parsedMatrix,
@@ -109,7 +147,10 @@ export class RunnerEngine extends EventEmitter {
       this.running = true;
       this.activeRunId = runId;
       try {
-        const report = await this.execute(matrix, plan, flow);
+        const report = await this.execute(matrix, plan, flow, {
+          environmentKey: usableEnvironmentKey(environmentKey) ?? usableEnvironmentKey(matrix.flagsmith.environmentKey),
+          admin: admin ?? this.defaultAdmin,
+        });
         this.lastReport = report;
         resolve(report);
       } catch (error) {
@@ -132,7 +173,7 @@ export class RunnerEngine extends EventEmitter {
     this.emit("event", event);
   }
 
-  private async execute(matrix: Matrix, plan: PlanType, flow: ReturnType<typeof getFlow>): Promise<RunReport> {
+  private async execute(matrix: Matrix, plan: PlanType, flow: ReturnType<typeof getFlow>, credentials: Pick<VerificationOptions, "environmentKey" | "admin">): Promise<RunReport> {
     const startedAt = new Date().toISOString();
     try {
       await this.registerPlan(plan);
@@ -141,18 +182,7 @@ export class RunnerEngine extends EventEmitter {
     }
     this.emitEvent({ type: "run_started", runId: plan.runId, plan, flowId: flow.id });
     for (const slot of plan.slots) this.emitEvent({ type: "slot_status", runId: plan.runId, slotId: slot.id, status: "queued" });
-    let browser;
-    try {
-      const { chromium } = await import("playwright");
-      try {
-        browser = await chromium.launch({ headless: true });
-      } catch (error) {
-        throw new Error(`Playwright Chromium could not launch. Install the browser with "npx playwright install chromium". ${detail(error)}`);
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("Playwright Chromium could not launch")) throw error;
-      throw new Error(`Playwright is unavailable. Install the runner dependencies and Chromium ("npx playwright install chromium"). ${detail(error)}`);
-    }
+    const browser = await openBrowser(this.browserOptions);
 
     try {
       const results: SlotResult[] = new Array(plan.slots.length);
@@ -178,10 +208,10 @@ export class RunnerEngine extends EventEmitter {
           }
         }
       };
-      // The run's own environment key wins (multi-app Studio); env/seed-file is the fallback.
-      const verificationOptions = { countExperimentEvents: this.countExperimentEvents, environmentKey: usableEnvironmentKey(matrix.flagsmith.environmentKey) };
+      // The run's own environment key and admin credentials win (multi-app Studio); env vars are the fallback.
+      const verificationOptions = { countExperimentEvents: this.countExperimentEvents, ...credentials };
       const before = await fetchVerificationSnapshot(verificationOptions);
-      await Promise.all(Array.from({ length: Math.min(4, plan.slots.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(this.maxWorkers, plan.slots.length) }, worker));
       // Give Flagsmith a moment to ingest any event that slipped through before re-counting.
       if (before) await new Promise((resolve) => setTimeout(resolve, Number(process.env.FLAGMATRIX_VERIFY_SETTLE_MS ?? 1500)));
       const verification = before && await fetchVerification({ ...verificationOptions, experimentEventsBefore: before.experimentEvents });
@@ -194,7 +224,7 @@ export class RunnerEngine extends EventEmitter {
       this.emitEvent({ type: "quarantine", runId: plan.runId, total: quarantine, perSlot: stats?.perSlot ?? {} });
       let experimentImpacts: RunReport["experimentImpacts"];
       try {
-        const experiments = await fetchRunningExperiments(process.env, verificationOptions.environmentKey);
+        const experiments = await fetchRunningExperiments(process.env, verificationOptions.environmentKey, verificationOptions.admin);
         const impacts = experiments ? computeExperimentImpacts(plan, results, experiments, matrix.dimensions) : [];
         if (impacts.length) experimentImpacts = impacts;
       } catch (error) {
@@ -256,7 +286,7 @@ async function runSlot(
   const started = Date.now();
   const context = await browser.newContext({
     viewport: { width: slot.viewport.width, height: slot.viewport.height },
-    isMobile: slot.viewport.isMobile,
+    ...(slot.viewport.isMobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { isMobile: false }),
     serviceWorkers: "block",
   });
   const base = new URL(matrix.app.baseUrl);

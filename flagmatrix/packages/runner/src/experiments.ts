@@ -1,5 +1,5 @@
 import type { Dimension, ExperimentImpact, FailureKind, Plan, SlotResult } from "@flagmatrix/contracts";
-import { resolveAdminConfig } from "./verification.js";
+import { resolveAdminConfig, type AdminConfig } from "./credentials.js";
 
 /** A running Flagsmith experiment, reduced to what the integrity check needs. */
 export interface ExperimentDef {
@@ -95,15 +95,15 @@ function formatPercent(value: number): string {
 
 /* ---------- Flagsmith admin API ---------- */
 
-interface ApiOption { id: number; string_value?: string | null; integer_value?: number | null; boolean_value?: boolean | null; default_percentage_allocation?: number | null }
-interface ApiExperiment {
+export interface ApiOption { id: number; string_value?: string | null; integer_value?: number | null; boolean_value?: boolean | null; default_percentage_allocation?: number | null }
+export interface ApiExperiment {
   id: number;
   name: string;
   status: string;
   feature?: { name?: string; initial_value?: unknown; multivariate_options?: ApiOption[] };
   metrics?: Array<{ metric_name?: string }>;
   experiment_rollout?: {
-    feature_state_value?: { value?: unknown } | null;
+    feature_state_value?: Record<string, unknown> | null;
     multivariate_feature_state_values?: Array<{ multivariate_feature_option: number; percentage_allocation: number }>;
   } | null;
 }
@@ -112,11 +112,23 @@ interface ApiExperiment {
  * Running experiments for the environment, or undefined when admin
  * credentials are missing. Throws on API errors; the caller decides what to do.
  */
-export async function fetchRunningExperiments(env: NodeJS.ProcessEnv = process.env, preferredKey?: string): Promise<ExperimentDef[] | undefined> {
-  const { adminUrl, token, environmentKey } = resolveAdminConfig(env, preferredKey);
-  if (!adminUrl || !token || !environmentKey) return undefined;
-  const base = `${adminUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/experiments/`;
-  const headers = { Authorization: `Token ${token}` };
+export async function fetchRunningExperiments(
+  env: NodeJS.ProcessEnv = process.env,
+  preferredKey?: string,
+  admin?: AdminConfig,
+): Promise<ExperimentDef[] | undefined> {
+  const resolved = resolveAdminConfig(env, preferredKey, admin);
+  if (!resolved.admin || !resolved.environmentKey) return undefined;
+  return (await fetchExperiments(resolved.admin, resolved.environmentKey)).filter((experiment) => experiment.status === "running");
+}
+
+/**
+ * Every experiment in the environment. Running ones are enriched from the detail
+ * resource (the list serializer only has option defaults; the live split is on the detail).
+ */
+export async function fetchExperiments(admin: AdminConfig, environmentKey: string): Promise<ExperimentDef[]> {
+  const base = `${admin.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/experiments/`;
+  const headers = { Authorization: `Token ${admin.token}` };
   const get = async (url: URL): Promise<unknown> => {
     const response = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(`Flagsmith experiments returned HTTP ${response.status}`);
@@ -138,18 +150,29 @@ export async function fetchRunningExperiments(env: NodeJS.ProcessEnv = process.e
   }
 
   const experiments: ExperimentDef[] = [];
-  for (const item of listed.filter((candidate) => candidate.status === "running")) {
-    // The list serializer only has option defaults; the live split is on the detail resource.
+  for (const item of listed) {
     let detail = item;
-    try {
-      detail = { ...item, ...(await get(new URL(`${item.id}/`, base)) as ApiExperiment) };
-    } catch (error) {
-      console.warn(`Flagsmith experiment ${item.id} detail unavailable`, error);
+    if (item.status === "running") {
+      try {
+        detail = { ...item, ...(await get(new URL(`${item.id}/`, base)) as ApiExperiment) };
+      } catch (error) {
+        console.warn(`Flagsmith experiment ${item.id} detail unavailable`, error);
+      }
     }
     const def = toExperimentDef(detail);
     if (def) experiments.push(def);
   }
   return experiments;
+}
+
+/** Flagsmith's typed value object ({type, string_value, ...}) or a bare {value}. */
+function rolloutValue(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as Record<string, unknown>;
+  if ("value" in r) return r.value;
+  if (r.type === "integer" || r.type === "int") return r.integer_value;
+  if (r.type === "boolean" || r.type === "bool") return r.boolean_value;
+  return r.string_value ?? r.integer_value ?? r.boolean_value;
 }
 
 export function toExperimentDef(experiment: ApiExperiment): ExperimentDef | undefined {
@@ -166,7 +189,7 @@ export function toExperimentDef(experiment: ApiExperiment): ExperimentDef | unde
     value: String(option.string_value ?? option.integer_value ?? option.boolean_value ?? ""),
     ...(known ? { weight: weights[index]! } : {}),
   }));
-  const controlRaw = experiment.experiment_rollout?.feature_state_value?.value ?? experiment.feature?.initial_value;
+  const controlRaw = rolloutValue(experiment.experiment_rollout?.feature_state_value) ?? experiment.feature?.initial_value;
   if (controlRaw !== undefined && controlRaw !== null) {
     const used = weights.reduce<number>((total, weight) => total + (weight ?? 0), 0);
     variants.unshift({ value: String(controlRaw), ...(known ? { weight: Math.max(0, 100 - used) } : {}) });

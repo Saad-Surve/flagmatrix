@@ -1,0 +1,13 @@
+dev/flagmatrix/shim/Json.class
+dev/flagmatrix/shim/PlanModel.class
+dev/flagmatrix/shim/PreviewIdentity.class
+dev/flagmatrix/shim/Json$JsLikeEscapes.class
+dev/flagmatrix/shim/SafeShim$Out.class
+dev/flagmatrix/shim/FormQuery.class
+dev/flagmatrix/shim/ShimServer.class
+dev/flagmatrix/shim/Main.class
+dev/flagmatrix/shim/PlanModel$InvalidPlanException.class
+dev/flagmatrix/shim/SafeShim.class
+dev/flagmatrix/shim/Overrides.class
+dev/flagmatrix/shim/PlanModel$Slot.class
+dev/flagmatrix/shim/SafeShim$Identified.class
