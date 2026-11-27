@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "crave-web", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "cd crave/apps/web && bun run dev"], "port": 3000 },
+    { "name": "crave-mobile", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "cd crave/apps/mobile && CI=1 bun run web"], "port": 8081 }
+  ]
+}
