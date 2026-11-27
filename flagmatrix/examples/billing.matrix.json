@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "Pulse billing",
+  "app": { "baseUrl": "http://localhost:3001" },
+  "flagsmith": {
+    "apiUrl": "http://localhost:8000/api/v1",
+    "environmentKey": "REPLACED_BY_SEEDER"
+  },
+  "dimensions": [
+    {
+      "id": "persona",
+      "kind": "persona",
+      "label": "Workspace",
+      "values": [
+        { "id": "startup_free", "label": "Startup · Free", "traits": { "plan": "free", "seats": 3 } },
+        { "id": "team_pro", "label": "Team · Pro", "traits": { "plan": "pro", "seats": 12 } },
+        { "id": "enterprise_trial", "label": "Enterprise · Trial", "traits": { "plan": "trial", "seats": 120 } }
+      ]
+    },
+    {
+      "id": "pricing_layout",
+      "kind": "flag",
+      "label": "Pricing layout",
+      "feature": "pricing_layout",
+      "values": [
+        { "id": "cards", "label": "Cards", "enabled": true, "value": "cards", "control": true },
+        { "id": "table", "label": "Table", "enabled": true, "value": "table" },
+        { "id": "compact", "label": "Compact", "enabled": true, "value": "compact" }
+      ]
+    }
+  ],
+  "viewport": { "id": "desktop", "label": "Desktop", "width": 1280, "height": 800 },
+  "flows": [
+    {
+      "id": "upgrade",
+      "label": "Upgrade plan",
+      "steps": [
+        { "action": "goto", "path": "/" },
+        { "action": "click", "target": { "testId": "choose-plan-team" }, "label": "Choose Team plan" },
+        { "action": "click", "target": { "testId": "upgrade-button" }, "label": "Upgrade" },
+        { "action": "expectVisible", "target": { "testId": "upgrade-confirmed" }, "label": "Upgrade confirmed" }
+      ]
+    }
+  ],
+  "strategy": { "mode": "auto", "exhaustiveMax": 9 }
+}

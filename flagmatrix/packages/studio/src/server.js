@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const defaultMatrixPath = path.resolve(here, "../..", "contracts/examples/crave.matrix.json");
+const defaultMatrixPath = path.resolve(here, "../..", "../examples/checkout.matrix.json");
 const STRATEGIES = new Set(["auto", "exhaustive", "pairwise"]);
 const ARTIFACT_RE = /^\/artifacts\/[^/]+\/slot_\d+\/\d+\.jpg$/;
 const STATIC = {

@@ -21,7 +21,7 @@ import {
 } from "./index.js";
 
 const example = JSON.parse(
-  readFileSync(new URL("../examples/crave.matrix.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../examples/checkout.matrix.json", import.meta.url), "utf8"),
 );
 
 const slot: Slot = {

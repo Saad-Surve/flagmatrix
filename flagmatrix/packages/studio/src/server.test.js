@@ -163,14 +163,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseApps } from "./server.js";
 
-const examples = path.resolve(import.meta.dirname, "../../contracts/examples");
+const examples = path.resolve(import.meta.dirname, "../../../examples");
 function twoApps() {
   const dir = mkdtempSync(path.join(tmpdir(), "fm-apps-"));
   writeFileSync(path.join(dir, "crave.json"), JSON.stringify({ environmentKey: "CRAVE_KEY", environmentId: 1 }));
   writeFileSync(path.join(dir, "pulse.json"), JSON.stringify({ environmentKey: "PULSE_KEY", environmentId: 2 }));
   return [
-    { id: "crave", label: "Crave", matrixPath: path.join(examples, "crave.matrix.json"), baseUrl: "http://crave:3000", publicUrl: "http://localhost:3000", seedFile: path.join(dir, "crave.json") },
-    { id: "pulse", label: "Pulse", matrixPath: path.join(examples, "pulse.matrix.json"), baseUrl: "http://pulse:3001", publicUrl: "http://localhost:3001", seedFile: path.join(dir, "pulse.json") },
+    { id: "crave", label: "Crave", matrixPath: path.join(examples, "checkout.matrix.json"), baseUrl: "http://crave:3000", publicUrl: "http://localhost:3000", seedFile: path.join(dir, "crave.json") },
+    { id: "pulse", label: "Pulse", matrixPath: path.join(examples, "billing.matrix.json"), baseUrl: "http://pulse:3001", publicUrl: "http://localhost:3001", seedFile: path.join(dir, "pulse.json") },
   ];
 }
 const postRun = (url, body) => fetch(`${url}/api/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
