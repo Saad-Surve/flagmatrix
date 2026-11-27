@@ -89,6 +89,7 @@ test("generateMatrix: personas and flags carry plain-English descriptions, exper
   const checkout = matrix.dimensions.find((d) => d.id === "checkout_flow")!;
   assert.ok(checkout.kind === "flag");
   assert.equal(checkout.experiment, "Checkout A/B/C");
+  assert.equal(checkout.label, "Checkout flow"); // no "(experiment)" suffix: dimension.experiment says so
   assert.equal(checkout.description, "Which checkout the shopper sees");
   assert.deepEqual(checkout.values.map((v) => v.id), ["classic", "express_sheet", "split_pay"]);
   const upsell = matrix.dimensions.find((d) => d.id === "loyalty_upsell_bar")!;

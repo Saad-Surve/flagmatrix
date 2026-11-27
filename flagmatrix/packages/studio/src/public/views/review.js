@@ -1,7 +1,7 @@
 // Review the generated versions before the first run.
 import { h, clear } from "../dom.js";
 import { plural } from "../format.js";
-import { stepper, flagsSection, segmentsSection, experimentsSection, reductionLine, versionList } from "./parts.js";
+import { flagsmithTrouble, stepper, flagsSection, segmentsSection, experimentsSection, reductionLine, versionList } from "./parts.js";
 
 export async function reviewView(ctx, { id }) {
   const enc = encodeURIComponent(id);
@@ -35,7 +35,7 @@ export async function reviewView(ctx, { id }) {
       h("div", { style: { display: "grid", gap: "32px", marginTop: "28px" } },
         plan ? h("div.banner.info", h("strong", reductionLine(plan))) : h("div.banner.error", detail.planError ?? "No versions could be planned."),
         ...extra.notes.map((n) => h("div.banner", n)), ...extra.warnings.map((w) => h("div.banner.warn", w)),
-        detail.catalogError ? h("div.banner.warn", h("strong", "Couldn't read details from Flagsmith"), detail.catalogError) : null,
+        detail.catalogError ? h("div.banner.warn", h("strong", flagsmithTrouble(detail.catalogError).title), flagsmithTrouble(detail.catalogError).text) : null,
         detail.flows.length ? h("section.section", h("h2", "Flow"), h("p.flow-line", { style: { marginTop: "10px" } }, detail.flows[0].summary)) : null,
         flagsSection(detail), segmentsSection(detail), experimentsSection(detail),
         plan ? h("details.disclosure", h("summary", `All ${plural(plan.count, "version")}`), h("div.body", versionList(plan))) : null,

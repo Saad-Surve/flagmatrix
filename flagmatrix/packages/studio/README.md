@@ -7,7 +7,7 @@ no CDN (system fonts only), so it works offline.
 For a non-technical reader the Studio walks through: connect Flagsmith, pick project and environment,
 app address, flow (step builder or pasted JSON), review the generated versions (flags, segments in plain English,
 experiments with traffic split, how many versions run after smart reduction), then run. Results show each version
-as a screenshot with a one-line sentence ("Free plan users in metro cities who get Express sheet in Checkout flow"),
+as a screenshot with a short sentence ("Free-plan customers in metro cities · Express sheet checkout"),
 the failure in one sentence with the covering element outlined, what it means for running experiments, and the safety
 badge ("No test data reached your experiment"). Slot ids, traits and JSON sit behind "Technical details".
 
@@ -45,7 +45,7 @@ All JSON; errors are `{ "error": "<code>", "message": "<plain English>" }`.
 | `POST /api/run` | CI: `{app, flowId?}` waits and returns `{report}` |
 | `GET /api/state`, `GET /api/webhook-status` | engine and live re-run state |
 | `POST /api/flagsmith-webhook` | Flagsmith webhook: debounced re-run of the matching app |
-| `POST /api/apps/:id/webhook` | register the webhook in Flagsmith (needs `FLAGMATRIX_PUBLIC_URL`) |
+| `POST /api/apps/:id/webhook` | register the webhook in Flagsmith (needs `FLAGMATRIX_PUBLIC_URL`). Idempotent: updates the environment's existing webhook for the same URL (new secret kept locally) or creates it. `GET /api/apps/:id` reports `webhook.registered` from what Flagsmith says (cached 30 s) and adopts the secret of an existing webhook when this FlagMatrix lost its own |
 | `WS /ws` | RunEvents (each with `appId`; `run_started` also carries `tiles`), `run_failed`, `flagsmith_change` |
 
 ## Tests

@@ -51,7 +51,8 @@ export async function setupView(ctx) {
     const unauthorized = f.status === "unauthorized";
     body.append(h("div.form",
       h("div.banner.error", h("strong", unauthorized ? "Flagsmith rejected the token" : `Can't reach Flagsmith at ${f.apiUrl}`),
-        h("span", f.message)),
+        h("span", unauthorized ? f.message : "Check that it is running and that the address is right."),
+        !unauthorized && f.detail ? h("span.muted.small.mono", f.detail) : null),
       unauthorized
         ? h("div.field", h("p.hint", "Check that the token is an Organisation API key (or a user token) that is still active, then update FLAGSMITH_ADMIN_TOKEN and restart FlagMatrix."))
         : h("div.field", h("div.label", "What to check"),

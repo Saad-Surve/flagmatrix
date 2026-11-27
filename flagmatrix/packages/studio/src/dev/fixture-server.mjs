@@ -114,7 +114,7 @@ export async function startFixture({ scenario = "app", port = 0, stepDelayMs = 0
   // A stand-in for the safe shim (only its health endpoint), so the Studio shows "shim running".
   const shim = createServer((req, res) => { res.writeHead(req.url?.includes("health") ? 200 : 404); res.end("{}"); });
   await new Promise((r) => shim.listen(0, "127.0.0.1", r));
-  const config = fakeConfig({ apiUrl: deadUrl ?? apiUrl, token, dataDir, publicUrl: undefined });
+  const config = fakeConfig({ apiUrl: deadUrl ?? apiUrl, token, dataDir, publicUrl: "http://flagmatrix:4000" });
   config.shimUrl = scenario === "unreachable" ? "http://127.0.0.1:1" : `http://127.0.0.1:${shim.address().port}`;
   config.studio.port = port;
   const server = createStudio({ config, lib: fakeLib(), engine, history, debounceMs: 200 });

@@ -52,7 +52,7 @@ function onEvent(e) {
     case "slot_status": slot(e.slotId).status = e.status; break;
     case "slot_step": { const s = slot(e.slotId); s.steps = [...s.steps.filter((x) => x.index !== e.step.index), e.step]; if (e.step.screenshot) s.shot = e.step.screenshot; break; }
     case "slot_failed": slot(e.slotId).failure = e.failure; break;
-    case "run_finished": live.report = e.report; ctx.refresh().catch(() => {}); break;
+    case "run_finished": live.report = e.report; ctx.refresh().catch(() => {}); setTimeout(() => ctx.refresh().catch(() => {}), 1500); break;
     case "run_failed": live.error = e.message; ctx.refresh().catch(() => {}); break;
     default: return;
   }

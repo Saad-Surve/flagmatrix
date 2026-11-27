@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import { createEngine, keyOf, loadLib } from "./core.js";
 import { createStore } from "./store.js";
-import { describeMatrix, describePlan, describeStep, flowSummary } from "./public/describe.js";
+import { describeFailures, describeMatrix, describePlan, describeStep, flowSummary, impactText } from "./public/describe.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "public");
@@ -59,6 +59,8 @@ export function createStudio(options = {}) {
   };
   const catalogCache = new Map(); // appId -> { at, value }
   const envCache = new Map();     // appId -> { key, id }
+  const failureCache = new Map(); // `${appId}/${runId}` -> plain-English failure lines
+  const hookCache = new Map();    // appId -> { at, value } (what Flagsmith says about our webhook)
   let wss;
   const broadcast = (message) => {
     const text = JSON.stringify(message);
@@ -150,6 +152,7 @@ export function createStudio(options = {}) {
       loadMatrix(ctx, app).catch(() => null),
       ctx.history.list(app.id, 1).then((l) => l[0] ?? null).catch(() => null),
     ]);
+    if (latest) latest.failureLines = await failureLines(ctx, app, latest, matrix);
     return {
       id: app.id, name: app.name, url: app.url, publicUrl: app.publicUrl ?? null,
       source: app.source, managed: app.managed, hasMatrix: Boolean(matrix),
@@ -157,6 +160,21 @@ export function createStudio(options = {}) {
       running: state.active?.appId === app.id,
       latestRun: latest,
     };
+  }
+
+  /** Failed versions of a run as plain sentences that say WHICH version failed (cached per run). */
+  async function failureLines(ctx, app, summary, matrix) {
+    if (!summary?.failingTiles?.length) return [];
+    const key = `${app.id}/${summary.runId}`;
+    if (failureCache.has(key)) return failureCache.get(key);
+    let tiles = [];
+    if (matrix) {
+      const report = await ctx.history.get(app.id, summary.runId).catch(() => null);
+      if (report) tiles = describePlan(report.plan, materialise(ctx, matrix, app, undefined)).tiles;
+    }
+    const lines = describeFailures(summary.failingTiles, tiles);
+    if (tiles.length) failureCache.set(key, lines);
+    return lines;
   }
 
   async function appDetail(ctx, app, { strategy, mobile, refresh } = {}) {
@@ -195,7 +213,7 @@ export function createStudio(options = {}) {
       catalog, catalogError,
       matrix, matrixSummary: describeMatrix(matrix),
       flows, plan, planError,
-      webhook: { publicUrlConfigured: Boolean(ctx.publicUrl), registered: Boolean(secrets[app.id]?.registeredAt), url: ctx.publicUrl ? `${ctx.publicUrl}/api/flagsmith-webhook` : null },
+      webhook: await webhookState(ctx, app, secrets, environment),
       canRun: Boolean(matrix) && !state.active,
     };
   }
@@ -312,6 +330,50 @@ export function createStudio(options = {}) {
     return Object.values(await ctx.store.secrets()).map((s) => s?.secret).filter(Boolean);
   }
 
+  // ---- webhook registration in Flagsmith -------------------------------------------
+  const HOOK_TTL_MS = 30_000;
+  const sameUrl = (a, b) => String(a ?? "").replace(/\/+$/, "") === String(b ?? "").replace(/\/+$/, "");
+  const hooksEndpoint = (ctx, environmentKey) => `${ctx.adminConfig.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environmentKey)}/webhooks/`;
+  async function webhookCall(ctx, method, endpoint, body) {
+    const init = { method, headers: { "content-type": "application/json", accept: "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000) };
+    try {
+      return ctx.lib.adminFetch
+        ? await ctx.lib.adminFetch(ctx.adminConfig, endpoint, init)
+        : await fetch(endpoint, { ...init, headers: { ...init.headers, authorization: `Token ${ctx.adminConfig.token}` } });
+    } catch (error) {
+      throw new HttpError(502, "flagsmith_unreachable", `Could not reach Flagsmith at ${ctx.adminConfig.apiUrl}: ${errorText(error)}`);
+    }
+  }
+  /** The environment's webhooks as Flagsmith has them ({ id, url, enabled, secret? }). */
+  async function listWebhooks(ctx, environmentKey) {
+    const res = await webhookCall(ctx, "GET", hooksEndpoint(ctx, environmentKey));
+    if (!res.ok) throw new HttpError(502, "webhook_failed", `Flagsmith would not list this environment's webhooks (HTTP ${res.status}).`);
+    const data = await res.json().catch(() => []);
+    return Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : [];
+  }
+  /**
+   * What is true about this app's live re-run: asks Flagsmith (cached) whether our webhook exists and is on,
+   * and adopts its secret when this FlagMatrix has lost its own (so signed events keep verifying).
+   */
+  async function webhookState(ctx, app, secrets, environment) {
+    const url = ctx.publicUrl ? `${ctx.publicUrl}/api/flagsmith-webhook` : null;
+    const local = secrets[app.id];
+    const base = { publicUrlConfigured: Boolean(ctx.publicUrl), url, registered: Boolean(local?.registeredAt), checked: false };
+    if (!url || !ctx.admin || !ctx.adminConfig || !environment) return base;
+    const hit = hookCache.get(app.id);
+    if (hit && Date.now() - hit.at < HOOK_TTL_MS) return { ...base, ...hit.value };
+    let value;
+    try {
+      const remote = (await listWebhooks(ctx, environment.key)).find((w) => sameUrl(w.url, url));
+      if (remote?.enabled && !local?.secret && remote.secret) {
+        await ctx.store.updateSecrets((s) => { s[app.id] = { secret: remote.secret, url, registeredAt: new Date().toISOString() }; });
+      }
+      const haveSecret = Boolean(local?.secret || remote?.secret);
+      value = { registered: Boolean(remote?.enabled) && haveSecret, existsInFlagsmith: Boolean(remote), checked: true };
+    } catch { return base; } // Flagsmith unreachable: fall back to what we remember, and do not cache
+    hookCache.set(app.id, { at: Date.now(), value });
+    return { ...base, ...value };
+  }
   // ---- routes -------------------------------------------------------------------
   const routes = [];
   const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), handler });
@@ -446,7 +508,10 @@ export function createStudio(options = {}) {
   route("GET", "/api/apps/:id/runs", async ({ params }) => {
     const ctx = await getCtx();
     const app = await findApp(ctx, params.id);
-    return ok({ runs: await ctx.history.list(app.id, 50) });
+    const runs = await ctx.history.list(app.id, 50);
+    const matrix = await loadMatrix(ctx, app).catch(() => null);
+    for (const run of runs) run.failureLines = await failureLines(ctx, app, run, matrix);
+    return ok({ runs });
   });
   route("GET", "/api/apps/:id/runs/:runId", async ({ params }) => {
     const ctx = await getCtx();
@@ -455,7 +520,9 @@ export function createStudio(options = {}) {
     if (!report) throw new HttpError(404, "unknown_run", "That run is not in the history.");
     const stored = await loadMatrix(ctx, app).catch(() => null);
     const tiles = stored ? describePlan(report.plan, materialise(ctx, stored, app, undefined)).tiles : report.plan.slots.map((s) => ({ slotId: s.id, label: s.label, sentence: s.label, who: s.label, what: "", flags: [], viewport: "", mobile: Boolean(s.viewport?.isMobile), baseline: s.baseline, extra: s.extra }));
-    return ok({ report, tiles });
+    const personas = new Map((stored ? describeMatrix(stored).personas : []).map((p) => [p.label, p.description]));
+    const impacts = (report.experimentImpacts ?? []).map((i) => ({ ...i, text: impactText(i, personas) }));
+    return ok({ report, tiles, impacts });
   });
 
   route("POST", "/api/run", async ({ body, query }) => {
@@ -511,24 +578,18 @@ export function createStudio(options = {}) {
     }
     requireAdmin(ctx);
     const environment = await environmentOf(ctx, app);
+    const url = `${ctx.publicUrl}/api/flagsmith-webhook`;
     const secrets = await ctx.store.secrets();
     const secret = secrets[app.id]?.secret ?? randomBytes(24).toString("hex");
-    const url = `${ctx.publicUrl}/api/flagsmith-webhook`;
-    const endpoint = `${ctx.adminConfig.apiUrl.replace(/\/+$/, "")}/environments/${encodeURIComponent(environment.key)}/webhooks/`;
-    const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, enabled: true, secret }), signal: AbortSignal.timeout(10_000) };
-    let response;
-    try {
-      response = ctx.lib.adminFetch
-        ? await ctx.lib.adminFetch(ctx.adminConfig, endpoint, init)
-        : await fetch(endpoint, { ...init, headers: { ...init.headers, authorization: `Token ${ctx.adminConfig.token}` } });
-    } catch (error) {
-      throw new HttpError(502, "flagsmith_unreachable", `Could not reach Flagsmith at ${ctx.adminConfig.apiUrl}: ${errorText(error)}`);
-    }
-    if (!response.ok) {
-      throw new HttpError(502, "webhook_failed", `Flagsmith refused to register the webhook (HTTP ${response.status}). Check that the admin token can edit this environment.`);
-    }
+    // Idempotent: update our webhook if Flagsmith already has one for this address, otherwise create it.
+    const existing = (await listWebhooks(ctx, environment.key)).find((w) => sameUrl(w.url, url));
+    const result = existing
+      ? await webhookCall(ctx, "PUT", `${hooksEndpoint(ctx, environment.key)}${existing.id}/`, { url, enabled: true, secret })
+      : await webhookCall(ctx, "POST", hooksEndpoint(ctx, environment.key), { url, enabled: true, secret });
+    if (!result.ok) throw new HttpError(502, "webhook_failed", `Flagsmith refused to register the webhook (HTTP ${result.status}). Check that the admin token can edit this environment.`);
     await ctx.store.updateSecrets((s) => { s[app.id] = { secret, url, registeredAt: new Date().toISOString() }; });
-    return ok({ registered: true, url });
+    hookCache.delete(app.id);
+    return ok({ registered: true, url, updated: Boolean(existing) });
   });
 
   // ---- request pipeline -----------------------------------------------------------
@@ -545,7 +606,7 @@ export function createStudio(options = {}) {
     }
     const result = await ctx.admin.check();
     if (result.ok) return { apiUrl, tokenConfigured: true, status: "ok", message: `Connected to Flagsmith at ${apiUrl}.`, organisations: (result.organisations ?? []).map((o) => o.name) };
-    const message = result.reason === "unreachable" ? `Can't reach Flagsmith at ${apiUrl}. ${result.message ?? ""}`.trim()
+    const message = result.reason === "unreachable" ? `Can't reach Flagsmith at ${apiUrl}. Check that it is running and that the address is right.`
       : result.reason === "unauthorized" ? "Flagsmith rejected the admin token. Check that it is a current token for this Flagsmith." : result.message;
     return { apiUrl, tokenConfigured: true, status: result.reason, message, detail: result.message };
   }

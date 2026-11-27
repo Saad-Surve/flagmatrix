@@ -1,7 +1,7 @@
 // App home: what will be tested, the latest result, and the Run button.
 import { h, clear, icon } from "../dom.js";
 import { ago, headline, plural, formatDate } from "../format.js";
-import { flagsSection, segmentsSection, experimentsSection, reductionLine, versionList, techDetails } from "./parts.js";
+import { failureList, flagsmithTrouble, flagsSection, segmentsSection, experimentsSection, reductionLine, versionList, techDetails } from "./parts.js";
 
 export async function homeView(ctx, { id }) {
   const enc = encodeURIComponent(id);
@@ -28,7 +28,10 @@ export async function homeView(ctx, { id }) {
   const stack = h("div", { style: { display: "grid", gap: "36px", marginTop: "28px" } });
   out.append(stack);
 
-  if (detail.catalogError) stack.append(h("div.banner.warn", h("strong", "Couldn't read your flags from Flagsmith"), detail.catalogError, h("a", { href: "#/setup" }, "Check the connection")));
+  if (detail.catalogError) {
+    const t = flagsmithTrouble(detail.catalogError);
+    stack.append(h("div.banner.warn", { role: "status" }, h("strong", t.title), t.text, t.text !== detail.catalogError ? h("span.muted.small", detail.catalogError) : null));
+  }
 
   if (runningNow) {
     stack.append(h("div.banner.info", h("strong", h("span.spinner"), " A run is in progress"), h("a", { href: `#/app/${enc}/run/live` }, "Watch it live")));
@@ -47,7 +50,7 @@ export async function homeView(ctx, { id }) {
     const hd = headline(latest.summary);
     stack.append(h("section.section.result-head", h("h2", "Latest result"),
       h("div.headline", h(`span.${hd.tone}`, hd.text), h("span.muted.small", { style: { fontWeight: 400 } }, `${formatDate(latest.startedAt)}, ${ago(latest.startedAt)}`)),
-      latest.failingTiles.length ? h("ul", { style: { margin: 0, paddingLeft: "18px" } }, latest.failingTiles.slice(0, 3).map((t) => h("li", t.caption || t.label))) : null,
+      failureList(latest),
       h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
         h("a.btn", { href: `#/app/${enc}/run/${encodeURIComponent(latest.runId)}` }, "See the versions"),
         h("a.btn.quiet", { href: `#/app/${enc}/history` }, "History"))));
@@ -62,20 +65,23 @@ export async function homeView(ctx, { id }) {
   if (plan) stack.append(h("section.section", h("h2", "Versions"), h("p.lede", reductionLine(plan)), h("details.disclosure", h("summary", "See every version in words"), h("div.body", versionList(plan)))));
   for (const s of [flagsSection(detail), segmentsSection(detail), experimentsSection(detail)]) if (s) stack.append(s);
 
-  // live re-run
+  // live re-run: what Flagsmith says (checked on load), with a one-click way to turn it on or reconnect it
   const hook = h("div");
   const wh = detail.webhook;
   const showHook = (msg) => {
     clear(hook);
+    const on = wh.registered || msg === "ok";
     hook.append(h("div", { style: { display: "grid", gap: "10px", justifyItems: "start" } },
-      wh.registered || msg === "ok" ? h("p", h("span.chip.pass", "On"), " FlagMatrix re-runs this app a few seconds after a flag changes in Flagsmith.")
+      on ? h("p", h("span.chip.pass", "On"), " FlagMatrix re-runs this app a few seconds after a flag changes in Flagsmith.")
+        : wh.existsInFlagsmith ? h("p.muted", "Flagsmith has a notification set up for this address, but it is switched off or FlagMatrix cannot confirm it. Reconnect to turn it on again.")
         : h("p.muted", "Re-run automatically a few seconds after someone changes a flag, so a broken rollout is caught immediately."),
+      !wh.publicUrlConfigured && !on ? h("div.banner.warn", "FlagMatrix doesn't know its own address yet. Set FLAGMATRIX_PUBLIC_URL to the address Flagsmith can reach it at, then restart.") : null,
       msg && msg !== "ok" ? h("div.banner.warn", { role: "alert" }, msg) : null,
-      wh.registered || msg === "ok" ? null : h("button.btn.small", { type: "button", onclick: async (e) => {
+      on ? null : h("button.btn.small", { type: "button", disabled: !wh.publicUrlConfigured, onclick: async (e) => {
         e.target.disabled = true;
         try { await ctx.api(`/api/apps/${enc}/webhook`, { method: "POST", body: {} }); wh.registered = true; ctx.toast("Flagsmith will now tell FlagMatrix about changes."); showHook("ok"); }
         catch (error) { showHook(error.message); }
-      } }, "Turn on")));
+      } }, wh.existsInFlagsmith ? "Reconnect" : "Turn on")));
   };
   showHook();
   stack.append(h("section.section", h("h2", "Re-run when a flag changes"), hook));

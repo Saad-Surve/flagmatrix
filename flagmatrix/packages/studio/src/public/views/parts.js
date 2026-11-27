@@ -1,6 +1,7 @@
 // Shared building blocks: stepper, safety badge, tiles with failure highlight, catalog sections.
 import { h, icon, clear } from "../dom.js";
 import { plural, safety } from "../format.js";
+import { friendlyLabel, humanize } from "../describe.js";
 
 export const SETUP_STEPS = ["Connect Flagsmith", "Pick environment", "App address", "Flow", "Review"];
 export function stepper(current) {
@@ -66,65 +67,122 @@ export function createTile(tileInfo, slot, onOpen) {
 
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
+/** Traffic share per variant value of a feature: from the experiment or the feature; the control gets what is left. */
+function weightsOf(detail, feature, variants) {
+  const out = new Map();
+  const exp = detail.catalog?.experiments?.find((e) => e.feature === feature);
+  const feat = detail.catalog?.features?.find((x) => x.name === feature);
+  for (const v of [...(feat?.variants ?? []), ...(exp?.variants ?? [])]) if (v.weight !== undefined && v.weight !== null) out.set(String(v.value), v.weight);
+  const control = variants.find((v) => v.control);
+  if (control && !out.has(String(control.value ?? control.id)) && variants.every((v) => v.control || out.has(String(v.value ?? v.id)))) {
+    const rest = variants.filter((v) => !v.control).reduce((sum, v) => sum + out.get(String(v.value ?? v.id)), 0);
+    if (rest <= 100) out.set(String(control.value ?? control.id), 100 - rest);
+  }
+  return out;
+}
+
 export function flagsSection(detail) {
   const flags = detail.matrixSummary?.flags ?? [];
   if (!flags.length) return null;
-  const catalog = detail.catalog;
   return h("section.section", h("h2", "Flags and variants"),
-    h("p.lede", "FlagMatrix switches each of these to every variant in turn, so you see what visitors would see. Dashed outline marks the normal setting."),
+    h("p.lede", "FlagMatrix switches each of these to every variant in turn, so you see what visitors would see. The dashed one is the normal setting."),
     h("div.lines", flags.map((f) => {
-      const feat = catalog?.features?.find((x) => x.name === f.feature);
+      const weights = weightsOf(detail, f.feature, f.variants);
       return h("div.flag-row",
-        h("div", h("div.flag-name", f.label || f.feature, f.experiment ? h("span.chip.exp", "In experiment") : null),
-          f.description ? h("div.muted.small", f.description) : null,
-          f.label !== f.feature ? h("div.muted.small.mono", f.feature) : null),
+        h("div", h("div.flag-name", f.label || humanize(f.feature), f.experiment ? h("span.chip.exp", "In experiment") : null),
+          f.description ? h("div.muted.small.clamp", f.description) : null,
+          h("div.muted.small.mono", f.feature)),
         h("div.variants", f.variants.map((v) => {
-          const weight = feat?.variants?.find((x) => x.value === v.value)?.weight;
-          return h("span.variant", { class: v.control ? "control" : "" }, v.enabled ? v.label : `${v.label} (off)`, weight !== undefined ? h("span.muted", ` ${weight}%`) : null);
+          const weight = weights.get(String(v.value ?? v.id));
+          return h("span.variant", { class: v.control ? "control" : "", title: v.control ? "The normal setting" : null },
+            v.enabled ? v.label : `${v.label} (off)`, weight !== undefined ? h("span.muted", `${weight}%`) : null);
         })));
     })));
 }
 
+/** Segments from the catalog, in the order Flagsmith applies them: the earliest priority across the flags they override. */
+export function orderedSegments(detail) {
+  const segments = detail.catalog?.segments ?? [];
+  const score = (s) => { const v = Object.values(s.priorityByFeature ?? {}); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : Infinity; };
+  return [...segments].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+}
+const segmentTitle = (s) => s.description?.trim() || cap(humanize(s.name));
+
 export function segmentsSection(detail) {
   const personas = detail.matrixSummary?.personas ?? [];
-  const segments = detail.catalog?.segments ?? [];
+  const segments = orderedSegments(detail);
   if (!personas.length && !segments.length) return null;
+  const byName = new Map(segments.map((s) => [s.name, s]));
+  const rank = (p) => { const i = segments.findIndex((s) => p.segments.includes(s.name)); return i < 0 ? 999 : i; };
+  const sortedPersonas = [...personas].sort((a, b) => rank(a) - rank(b));
   const tested = new Set(personas.flatMap((p) => p.segments));
-  const prio = (s) => { const v = Object.values(s.priorityByFeature ?? {}); return v.length ? Math.min(...v) : Infinity; };
-  const sorted = [...segments].sort((a, b) => prio(a) - prio(b));
+  const untested = segments.filter((s) => !tested.has(s.name));
+  const overlapping = segments.filter((s) => Object.keys(s.priorityByFeature ?? {}).length);
+
   return h("section.section", h("h2", "Who is tested"),
-    h("p.lede", "Each version is seen by one kind of visitor. FlagMatrix gives the test visitor the real traits, then Flagsmith decides which segments they fall into, exactly as in production."),
-    personas.length ? h("div.lines", personas.map((p) => h("div.seg-row.persona", h("div", h("strong", p.description), p.label !== p.description ? h("div.muted.small", p.label) : null),
-      h("div.muted", p.segments.length ? ["Matches segment ", p.segments.join(", ")] : "No segment")))) : null,
-    sorted.length ? h("details.disclosure", { style: { marginTop: "16px" }, open: sorted.length <= 4 },
-      h("summary", `Segments in Flagsmith (${sorted.length})`),
-      h("div.body", h("p.muted.small", "When a visitor is in several segments, the one with the lowest number wins."),
-        h("div.lines", sorted.map((s) => h("div.seg-row", h("span.prio", Number.isFinite(prio(s)) ? `#${prio(s) + 1}` : ""),
-          h("div", h("strong", s.name), tested.has(s.name) ? [" ", h("span.chip.pass", "Tested")] : null),
-          h("div", s.plainEnglish ? cap(s.plainEnglish) : "No conditions")))))) : null);
+    h("p.lede", "Each version is seen by one kind of visitor. FlagMatrix gives the test visitor that kind of customer's details, then Flagsmith decides which segments they fall into, exactly as in production."),
+    sortedPersonas.length ? h("div.lines", sortedPersonas.map((p) => {
+      const segs = p.segments.map((n) => byName.get(n)).filter(Boolean);
+      return h("div.seg-row.persona",
+        h("div", h("strong", p.description), p.segments.length ? h("div.small.mono.muted", p.segments.join(", ")) : null),
+        h("div.muted", segs.length ? segs.map((s) => (s.plainEnglish ? cap(s.plainEnglish) : "No conditions")).join("; ")
+          : p.segments.length ? "The segment's rule can't be shown while Flagsmith is unreachable."
+          : "Not in any segment, so Flagsmith gives them every flag's normal setting."));
+    })) : null,
+    overlapping.length > 1 ? h("p.precedence", h("strong", "When someone is in several segments, "), "Flagsmith applies them in this order: ",
+      overlapping.flatMap((s, i) => [i ? h("span.arrow", "\u2192") : null, segmentTitle(s)])) : null,
+    untested.length ? h("details.disclosure", { style: { marginTop: "16px" } },
+      h("summary", `Other segments in Flagsmith (${untested.length})`),
+      h("div.body", h("div.lines", untested.map((s) => h("div.seg-row.persona", h("div", h("strong", segmentTitle(s)), h("div.small.mono.muted", s.name)),
+        h("div.muted", s.plainEnglish ? cap(s.plainEnglish) : "No conditions")))))) : null);
 }
 
 export function experimentsSection(detail) {
   const exps = detail.catalog?.experiments ?? [];
   if (!exps.length) return null;
+  const flagByFeature = new Map((detail.matrixSummary?.flags ?? []).map((f) => [f.feature, f]));
   return h("section.section", h("h2", "Experiments"),
     h("p.lede", "Running experiments are protected: FlagMatrix never sends them test visitors, and tells you when a broken version would skew a result."),
-    h("div.lines", exps.map((e) => h("div",
-      h("div.flag-name", e.name, h("span.chip", e.status)),
-      h("div.muted.small", `Splits traffic on ${e.feature}`),
-      h("div.split", { role: "img", "aria-label": e.variants.map((v) => `${v.label} ${v.weight ?? "?"}%`).join(", ") }, e.variants.map((v) => h("i", { style: { flex: `${v.weight ?? 1} 0 0` } }))),
-      h("div.legend", e.variants.map((v) => h("span", `${v.label} ${v.weight ?? "?"}%`))),
-      e.metrics?.length ? h("div.muted.small", { style: { marginTop: "6px" } }, `Measures ${e.metrics.join(", ")}`) : null))));
+    h("div.lines", exps.map((e) => {
+      const flag = flagByFeature.get(e.feature);
+      const variants = e.variants.map((v) => ({ ...v, label: flag?.variants.find((x) => String(x.value ?? x.id) === String(v.value))?.label ?? friendlyLabel(v.label, v.value) }));
+      return h("div",
+        h("div.flag-name", e.name, h("span.chip", e.status)),
+        h("div.muted.small", `Splits visitors between the variants of ${flag?.label ?? humanize(e.feature)}`),
+        h("div.split", { role: "img", "aria-label": variants.map((v) => `${v.label} ${v.weight ?? "?"}%`).join(", ") }, variants.map((v) => h("i", { style: { flex: `${v.weight ?? 1} 0 0` } }))),
+        h("div.legend", variants.map((v) => h("span", `${v.label} ${v.weight ?? "?"}%`))),
+        e.metrics?.length ? h("div.muted.small", { style: { marginTop: "6px" } }, `Measures ${e.metrics.join(", ")}`) : null);
+    })));
 }
 
 export function reductionLine(plan) {
   if (!plan) return "";
-  if (plan.strategy === "exhaustive") return `${plural(plan.count, "version")} will run. That is every combination.`;
-  return `${plural(plan.count, "version")} will run, out of ${plan.totalCombinations} possible combinations. Smart reduction keeps the fewest versions that still try every pair of settings together at least once.`;
+  const main = plan.mainCount ?? plan.count;
+  const phone = plan.mobileExtraCount ?? 0;
+  const other = (plan.extraCount ?? 0) - phone;
+  const plus = [phone ? `${phone} on a phone` : "", other ? `${plural(other, "extra version")}` : ""].filter(Boolean).join(" and ");
+  const tail = plus ? `, plus ${plus}` : "";
+  if (main >= plan.totalCombinations) return `${plural(main, "version")} cover${main === 1 ? "s" : ""} ${main === 1 ? "the one possible combination" : `all ${plan.totalCombinations} combinations`}${tail}.`;
+  return `${plural(main, "version")} cover every pair of settings, out of ${plan.totalCombinations} possible combinations${tail}. Smart reduction keeps the fewest versions that still try every pair of settings together at least once.`;
 }
 
 export function versionList(plan) {
-  return h("ul.version-list", plan.tiles.map((t) => h("li", h("span", t.sentence), t.baseline ? h("span.chip", "Normal settings") : t.extra ? h("span.chip", "Extra") : null)));
+  return h("ul.version-list", plan.tiles.map((t) => h("li", h("span", t.sentence), t.extra ? h("span.chip", "Extra") : null)));
+}
+
+/** The failed versions of a run, one plain sentence each (which version, what broke). */
+export function failureList(run, limit = 4) {
+  const lines = run?.failureLines?.length ? run.failureLines.map((l) => l.text) : (run?.failingTiles ?? []).map((t) => `${t.label}: ${t.caption}`);
+  if (!lines.length) return null;
+  return h("ul.fail-lines", lines.slice(0, limit).map((t) => h("li", t)), lines.length > limit ? h("li.muted", `and ${lines.length - limit} more`) : null);
+}
+
+/** One plain sentence for a Flagsmith read failure (the raw reason stays in the second line). */
+export function flagsmithTrouble(message) {
+  const m = /Could not reach Flagsmith at (\S+?)(?::\s|$)/.exec(message ?? "");
+  if (m) return { title: "Can't reach Flagsmith", text: `FlagMatrix can't reach Flagsmith at ${m[1]} right now, so the flags and segments below may be incomplete. Check that Flagsmith is running, then reload this page.` };
+  if (/rejected the admin token|HTTP 40[13]/.test(message ?? "")) return { title: "Flagsmith turned FlagMatrix away", text: "Flagsmith rejected the admin token. Update FLAGSMITH_ADMIN_TOKEN and restart FlagMatrix." };
+  return { title: "Couldn't read your flags from Flagsmith", text: message };
 }
 
 export function techDetails(items) {

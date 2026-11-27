@@ -6,7 +6,7 @@ import { parseMatrix, type Flow, type Matrix } from "@flagmatrix/contracts";
 import type { EnvironmentCatalog, FlagsmithAdmin } from "./admin.js";
 import { describeSegment } from "./describe.js";
 import {
-  derivePersonas, dimensionLabel, evaluateSegment, multivariateValues, remapExtraTiles, slugify, standardValues,
+  derivePersonas, evaluateSegment, multivariateValues, remapExtraTiles, slugify, standardValues,
   type FlagValueOut, type Persona, type Segment, type Traits,
 } from "./derive.js";
 
@@ -84,7 +84,7 @@ export async function generateMatrix(options: GenerateOptions): Promise<Generate
     let id = slugify(feature.name);
     if (dimensions.some((d) => d.id === id)) id = `${id}-flag`;
     dimensions.push({
-      id, kind: "flag", label: dimensionLabel(feature.name, !!experiment), feature: feature.name,
+      id, kind: "flag", label: flagLabel(feature.name), feature: feature.name,
       ...(feature.description ? { description: feature.description } : {}),
       ...(experiment ? { experiment: experiment.name } : {}),
       values: values.map((v) => ({ id: v.id, label: v.label, enabled: v.enabled, ...(v.value !== undefined ? { value: v.value } : {}), ...(v.control ? { control: true } : {}) })),
@@ -132,6 +132,12 @@ export async function generateMatrix(options: GenerateOptions): Promise<Generate
     ...extra,
   });
   return { matrix, warnings, notes, catalog };
+}
+
+/** "checkout_flow" -> "Checkout flow". Whether it is in an experiment is carried by `dimension.experiment`, not the label. */
+export function flagLabel(featureName: string): string {
+  const words = featureName.replace(/[-_]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1).toLowerCase() : featureName;
 }
 
 function describePersona(persona: Persona, segments: Map<string, { description?: string; plainEnglish: string }>): string {

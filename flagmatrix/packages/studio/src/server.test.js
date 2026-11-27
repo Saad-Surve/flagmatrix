@@ -108,7 +108,7 @@ test("onboarding: pick project and environment, create the app, add a flow, gene
     assert.equal(generated.plan.totalCombinations, 18);
     assert.ok(generated.plan.count < 18);
     const tile = generated.plan.tiles.find((t) => t.who === "Free plan users in metro cities" && t.flags.some((f) => f.variant === "Express sheet"));
-    assert.match(tile.sentence, /^Free plan users in metro cities who get Express sheet in Checkout flow/);
+    assert.match(tile.sentence, /^Free plan users in metro cities · Express sheet checkout/);
     assert.equal(JSON.parse(await readFile(path.join(dataDir, "matrices", "acme-shop.json"), "utf8")).name, "Acme Shop");
 
     // run: 202 + runId, events on the socket, saved to history
@@ -371,6 +371,32 @@ test("webhook registration: registers via the admin API with a generated secret 
     assert.equal((await hook(url, flagEvent("a"), sent.secret)).status, 202);
     await waitFor(() => engine.runs.length === 1);
     assert.equal((await (await fetch(`${url}/api/apps/shop`)).json()).webhook.registered, true);
+  });
+});
+
+test("webhook registration is idempotent: a second call updates Flagsmith's webhook instead of adding another", async () => {
+  await withStudio({ apps: [ymlApp()], publicUrl: "http://flagmatrix:4000/" }, async ({ url, dataDir }) => {
+    flagsmith.webhooks.length = 0;
+    await prepared(url);
+    assert.equal((await json(`${url}/api/apps/shop/webhook`, "POST", {})).status, 200);
+    const first = flagsmith.webhooks.length;
+    const res = await json(`${url}/api/apps/shop/webhook`, "POST", {});
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).updated, true);
+    assert.equal(flagsmith.webhooks.length, first);
+  });
+});
+
+test("webhook status reflects Flagsmith: an existing webhook counts as on and its secret is adopted when ours was lost", async () => {
+  await withStudio({ apps: [ymlApp()], publicUrl: "http://flagmatrix:4000/" }, async ({ url, dataDir }) => {
+    flagsmith.webhooks.length = 0;
+    flagsmith.webhooks.push({ id: 77, url: "http://flagmatrix:4000/api/flagsmith-webhook", enabled: true, secret: "lostsecret" });
+    await prepared(url);
+    const wh = (await (await fetch(`${url}/api/apps/shop`)).json()).webhook;
+    assert.equal(wh.registered, true);
+    assert.equal(wh.existsInFlagsmith, true);
+    const stored = JSON.parse(await readFile(path.join(dataDir, "secrets.json"), "utf8"));
+    assert.equal(stored.shop.secret, "lostsecret");
   });
 });
 

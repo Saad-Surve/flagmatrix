@@ -166,11 +166,16 @@ export async function startFakeFlagsmith({ token = "good-token", catalog = sampl
     if (req.method === "GET" && p === "/organisations/") return reply(200, page([{ id: 1, name: "Acme" }]));
     if (req.method === "GET" && p === "/projects/") return reply(200, [{ id: 10, name: catalog.environment.projectName ?? "Acme Shop", organisation: 1 }]);
     if (req.method === "GET" && p === "/environments/") return reply(200, page([env]));
-    if (req.method === "POST" && p === `/environments/${env.api_key}/webhooks/`) {
+    const hooksPath = `/environments/${env.api_key}/webhooks/`;
+    if (req.method === "GET" && p === hooksPath) return reply(200, webhooks);
+    if (req.method === "POST" && p === hooksPath) {
       const parsed = JSON.parse(body || "{}");
-      if (webhookStatus === 201) webhooks.push(parsed);
-      return reply(webhookStatus, { id: webhooks.length, ...parsed });
+      const created = { id: webhooks.length + 1, ...parsed };
+      if (webhookStatus === 201) webhooks.push(created);
+      return reply(webhookStatus, created);
     }
+    const one = req.method === "PUT" && p.startsWith(hooksPath) ? webhooks.find((w) => `${hooksPath}${w.id}/` === p) : null;
+    if (one) { Object.assign(one, JSON.parse(body || "{}")); return reply(200, one); }
     if (req.method === "GET" && p === `/__fake/catalog/${env.api_key}`) return reply(200, catalog);
     return reply(404, { detail: "Not found." });
   });

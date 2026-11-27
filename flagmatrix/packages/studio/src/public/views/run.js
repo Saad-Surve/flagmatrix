@@ -1,7 +1,7 @@
 // A run: grid of versions (live or finished), experiment impact, and the failure drawer.
 import { h, clear, icon } from "../dom.js";
 import { headline, formatDate, plural, KIND_TITLES } from "../format.js";
-import { flowSummary } from "../describe.js";
+import { describeStep, humanize, impactText } from "../describe.js";
 import { createTile, safetyBadge, highlight } from "./parts.js";
 
 const isBad = (s) => s === "failed" || s === "error";
@@ -14,6 +14,7 @@ export async function runView(ctx, { id, runId }) {
   const isLive = runId === "live" || (live() && live().runId === runId);
 
   let report = null;
+  const personaDescriptions = new Map((detail.matrixSummary?.personas ?? []).map((p) => [p.label, p.description]));
   let tileInfo = {}; // slotId -> sentence info
   if (!isLive) {
     const res = await ctx.api(`/api/apps/${enc}/runs/${encodeURIComponent(runId)}`);
@@ -115,12 +116,12 @@ export async function runView(ctx, { id, runId }) {
           try { await ctx.api(`/api/apps/${enc}/runs`, { method: "POST", body: { flowId: m.flowId } }); ctx.go(`#/app/${enc}/run/live`); }
           catch (error) { ctx.toast(error.message); e.target.disabled = false; }
         } }, "Run again"))));
-    const list = m.report.experimentImpacts ?? [];
+    const list = (m.report.experimentImpacts ?? []).map((i) => ({ ...i, text: impactText(i, personaDescriptions) }));
     if (list.length) {
       impacts.append(h("div", { style: { display: "grid", gap: "12px", marginTop: "28px" } }, h("h2", "What this means for your experiments"),
         ...list.map((i) => h(`div.impact${i.severity === "degrades" ? ".degrades" : ""}`,
           h("h3", i.experimentName, h(`span.chip.${i.severity === "invalidates" ? "fail" : "run"}`, i.severity === "invalidates" ? "Result can't be trusted" : "Result may be skewed")),
-          h("p", i.message),
+          h("p", i.text ?? i.message),
           h("p.small.muted", `${plural(i.affectedSlotIds.length, "version")} affected${i.metricNames.length ? `. Measured by ${i.metricNames.join(", ")}` : ""}.`)))));
     }
   }
@@ -137,6 +138,8 @@ export async function runView(ctx, { id, runId }) {
     const shotUrl = failShot ?? data.shot;
     const myImpacts = (m.report?.experimentImpacts ?? []).filter((i) => i.affectedSlotIds.includes(slotId));
     const failedStep = f && data.steps.find((s) => s.index === f.stepIndex);
+    const rawSteps = detail.flows.find((f) => f.id === m.flowId)?.raw?.steps ?? [];
+    const stepText = (s) => s.label ?? (rawSteps[s.index] ? describeStep(rawSteps[s.index]) : humanize(s.action));
     const statusText = { passed: "Passed", failed: "Failed", error: "Error", running: "Running", queued: "Waiting" }[data.status];
 
     const close = h("button.btn.small", { type: "button", onclick: closeDrawer, "aria-label": "Close details" }, icon("close", 14), "Close");
@@ -150,10 +153,10 @@ export async function runView(ctx, { id, runId }) {
         h("img", { src: shotUrl, alt: f ? `Screenshot at the failing step. ${f.interceptedBy ? `${f.interceptedBy} is highlighted.` : ""}` : "Final screenshot of this version" }),
         ...(f ? highlight(f, vp, true) : [])) : h("p.muted", "No screenshot yet."),
       f && !f.box && shotUrl ? h("p.muted.small", `Open the screenshot to see ${f.interceptedBy ? `where ${f.interceptedBy} sits` : "the page"} at the moment it failed.`) : null,
-      ...myImpacts.map((i) => h(`div.impact${i.severity === "degrades" ? ".degrades" : ""}`, h("h3", `Effect on "${i.experimentName}"`), h("p", i.message))),
+      ...myImpacts.map((i) => h(`div.impact${i.severity === "degrades" ? ".degrades" : ""}`, h("h3", `Effect on "${i.experimentName}"`), h("p", impactText(i, personaDescriptions)))),
       h("section", h("h3", { style: { marginBottom: "6px" } }, "What was tested"),
         data.steps.length ? h("ol.step-list", [...data.steps].sort((a, b) => a.index - b.index).map((s) => h(`li.${s.status}`, h("span.mark", { "aria-hidden": "true" }, s.status === "passed" ? "✓" : s.status === "failed" ? "✕" : ""),
-          h("span", s.label ?? s.action), s.screenshot ? h("a.thumb", { href: s.screenshot, target: "_blank", rel: "noreferrer" }, "Screenshot") : h("span")))) : h("p.muted", "No steps yet.")),
+          h("span", stepText(s)), s.screenshot ? h("a.thumb", { href: s.screenshot, target: "_blank", rel: "noreferrer" }, "Screenshot") : h("span")))) : h("p.muted", "No steps yet.")),
       h("details.disclosure", h("summary", "Technical details"), h("div.body",
         h("div.kv", h("span.muted", "Version id"), h("code", slotId), h("span.muted", "Screen"), `${slot.viewport?.width} × ${slot.viewport?.height}`,
           f?.selector ? [h("span.muted", "Element"), h("code", f.selector)] : null, f?.detail ? [h("span.muted", "Detail"), h("code", f.detail)] : null),
