@@ -59,20 +59,26 @@ final class Json {
 
   /** Rewrites floating point nodes to the text JS would print (1.0 becomes 1). Mutates containers in place. */
   static JsonNode normalize(JsonNode node) {
-    if (node.isFloatingPointNumber()) return raw(jsNumber(node.doubleValue()));
+    if (needsRewrite(node)) return raw(jsNumber(node.doubleValue()));
     if (node instanceof ObjectNode object) {
       for (Iterator<Map.Entry<String, JsonNode>> it = object.fields(); it.hasNext();) {
         Map.Entry<String, JsonNode> entry = it.next();
         JsonNode child = entry.getValue();
-        if (child.isFloatingPointNumber() || child.isContainerNode()) entry.setValue(normalize(child));
+        if (needsRewrite(child) || child.isContainerNode()) entry.setValue(normalize(child));
       }
     } else if (node instanceof ArrayNode array) {
       for (int i = 0; i < array.size(); i++) {
         JsonNode child = array.get(i);
-        if (child.isFloatingPointNumber() || child.isContainerNode()) array.set(i, normalize(child));
+        if (needsRewrite(child) || child.isContainerNode()) array.set(i, normalize(child));
       }
     }
     return node;
+  }
+
+  /** Floats, and integers beyond 2^53 (JS parses those to a double and prints the rounded value). */
+  private static boolean needsRewrite(JsonNode node) {
+    if (node.isFloatingPointNumber() || node.isBigInteger()) return true;
+    return node.isIntegralNumber() && Math.abs(node.longValue()) > 9007199254740992L;
   }
 
   private static JsonNode raw(String text) {

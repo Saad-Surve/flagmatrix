@@ -4,7 +4,7 @@
   "app": { "baseUrl": "http://localhost:3000" },
   "flagsmith": {
     "apiUrl": "http://localhost:8000/api/v1",
-    "environmentKey": "REPLACED_BY_SEEDER"
+    "environmentKey": "<your-environment-key>"
   },
   "dimensions": [
     {

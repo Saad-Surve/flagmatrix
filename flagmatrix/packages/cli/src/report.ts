@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunReport } from "@flagmatrix/contracts";
 
-export async function renderHtmlReport(report: RunReport, artifactsDir = "artifacts", artifactBaseUrl?: string): Promise<string> {
+export async function renderHtmlReport(report: RunReport, artifactsDir = "artifacts", artifactBaseUrl?: string, artifactHeaders?: Record<string, string>): Promise<string> {
   const slots = new Map(report.plan.slots.map((slot) => [slot.id, slot]));
   const tiles = await Promise.all(report.results.map(async (result) => {
     const slot = slots.get(result.slotId);
@@ -12,7 +12,7 @@ export async function renderHtmlReport(report: RunReport, artifactsDir = "artifa
       slot?.viewport.isMobile ? `<span class="badge mobile">Mobile ${slot.viewport.width}×${slot.viewport.height}</span>` : "",
     ].join("");
     const screenshot = result.finalScreenshot
-      ? `<img alt="Final screenshot" src="${await inlineArtifact(result.finalScreenshot, artifactsDir, artifactBaseUrl)}">`
+      ? `<img alt="Final screenshot" src="${await inlineArtifact(result.finalScreenshot, artifactsDir, artifactBaseUrl, artifactHeaders)}">`
       : "";
     const skews = (report.experimentImpacts ?? []).some((impact) => impact.affectedSlotIds.includes(result.slotId));
     const failure = result.failure
@@ -71,7 +71,7 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }
 
-async function inlineArtifact(url: string, artifactsDir: string, artifactBaseUrl?: string): Promise<string> {
+async function inlineArtifact(url: string, artifactsDir: string, artifactBaseUrl?: string, artifactHeaders?: Record<string, string>): Promise<string> {
   const relative = url.replace(/^\/artifacts\/+/, "");
   const filename = path.resolve(artifactsDir, relative);
   const root = path.resolve(artifactsDir) + path.sep;
@@ -81,7 +81,7 @@ async function inlineArtifact(url: string, artifactsDir: string, artifactBaseUrl
   } catch {
     if (!artifactBaseUrl) return "";
     try {
-      const response = await fetch(`${artifactBaseUrl.replace(/\/+$/, "")}${url}`);
+      const response = await fetch(`${artifactBaseUrl.replace(/\/+$/, "")}${url}`, { headers: artifactHeaders });
       if (!response.ok) return "";
       return `data:image/jpeg;base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
     } catch {

@@ -24,6 +24,14 @@ public final class ShimServer implements AutoCloseable {
     server.setExecutor(executor);
     server.createContext("/", shim::handle);
     server.start();
+    // Compile the Plan schema off the request path so the first PUT is not slow.
+    Thread.startVirtualThread(() -> {
+      try {
+        Class.forName(PlanModel.class.getName());
+      } catch (ClassNotFoundException ignored) {
+        // cannot happen
+      }
+    });
     return new ShimServer(server, executor);
   }
 

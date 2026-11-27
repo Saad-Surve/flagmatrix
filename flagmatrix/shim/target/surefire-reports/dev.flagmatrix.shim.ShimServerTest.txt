@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: dev.flagmatrix.shim.ShimServerTest
 -------------------------------------------------------------------------------
-Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.606 s -- in dev.flagmatrix.shim.ShimServerTest
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.824 s -- in dev.flagmatrix.shim.ShimServerTest

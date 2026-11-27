@@ -28,11 +28,15 @@ final class Models {
 
   /** delivery_eta_mode: JSON remote config. */
   @JsonIgnoreProperties(ignoreUnknown = true)
-  record DeliveryConfig(int etaMins, int fee, String label, int freeAbove, int discountPct) {
+  record DeliveryConfig(int etaMins, int fee, String label, int freeAbove) {
     static DeliveryConfig standard() {
-      return new DeliveryConfig(38, 0, "Standard", 0, 0);
+      return new DeliveryConfig(38, 0, "Standard", 0);
     }
   }
+
+  /** member_discount: JSON remote config, enabled only for Crave Pro members. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record MemberDiscount(int discountPct) {}
 
   /** split_pay_config: JSON remote config. */
   @JsonIgnoreProperties(ignoreUnknown = true)
@@ -43,9 +47,9 @@ final class Models {
   }
 
   /** Everything the pricing logic needs from Flagsmith for one identity. */
-  record PricingFlags(DeliveryConfig delivery, boolean surge, int surgeFee, SplitPayConfig splitPay) {
+  record PricingFlags(DeliveryConfig delivery, boolean surge, int surgeFee, SplitPayConfig splitPay, int memberDiscountPct) {
     static PricingFlags defaults() {
-      return new PricingFlags(DeliveryConfig.standard(), false, 0, SplitPayConfig.defaults());
+      return new PricingFlags(DeliveryConfig.standard(), false, 0, SplitPayConfig.defaults(), 0);
     }
   }
 

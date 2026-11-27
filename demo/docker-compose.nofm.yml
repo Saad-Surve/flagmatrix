@@ -1,0 +1,13 @@
+# Local development only: run the demo WITHOUT the FlagMatrix service (server-side SDKs talk to
+# Flagsmith directly). docker compose -f docker-compose.yml -f docker-compose.nofm.yml up --build
+services:
+  crave-web:
+    environment:
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
+  crave-pricing:
+    environment:
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
+  flagmatrix:
+    profiles: ["with-flagmatrix"]
+  webhook:
+    profiles: ["with-flagmatrix"]

@@ -436,14 +436,17 @@ final class SafeShim {
 
   private HttpRequest.Builder request(String url, Headers incoming, boolean hasBody) {
     HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(sanitizeUrl(url))).timeout(Duration.ofMinutes(5));
+    boolean hasAccept = false;
     boolean hasContentType = false;
     for (String name : new String[] {"content-type", "accept", "x-environment-key", "authorization"}) {
       String value = header(incoming, name);
       if (value != null) {
         b.header(name, value);
         if (name.equals("content-type")) hasContentType = true;
+        if (name.equals("accept")) hasAccept = true;
       }
     }
+    if (!hasAccept) b.header("accept", "*/*"); // fetch() sends this default too
     if (!hasContentType && hasBody) b.header("content-type", "application/json");
     return b;
   }

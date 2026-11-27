@@ -1,5 +1,10 @@
-# See https://docs.flagsmith.com/deployment/docker for more information on running Flagsmith in Docker
-# This Docker Compose file will run the entire Flagsmith Platform
+# Crave demo: a food-delivery checkout that consumes FlagMatrix exactly like an outside founder
+# would (one compose service + flagmatrix.yml). See README.md.
+#
+#   docker compose up --build        # Flagsmith, seed data, Crave, and FlagMatrix
+#   open http://localhost:4000       # FlagMatrix Studio     http://localhost:3000   Crave
+#
+# The Flagsmith part follows https://docs.flagsmith.com/deployment/docker
 
 x-flagsmith-env: &flagsmith-env
   # All environments variables are available here:
@@ -39,23 +44,19 @@ x-flagsmith-env: &flagsmith-env
   EXPERIMENTATION_ENABLED: 'true'
 
   # Flagsmith rejects webhook URLs that resolve to private addresses (SSRF protection) and
-  # URLs without a dotted hostname. Studio is reachable on the compose network as
-  # studio.fm.internal (see its network alias) and is explicitly allow-listed here so the
+  # URLs without a dotted hostname. FlagMatrix is reachable on the compose network as
+  # flagmatrix.demo.internal (see its network alias) and is explicitly allow-listed here so the
   # FlagMatrix live re-run webhook can be registered.
-  SSRF_ALLOWED_HOSTS: ${FLAGMATRIX_WEBHOOK_HOST:-studio.fm.internal}
-
-x-seed-env: &seed-env
-  FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
-  FLAGMATRIX_ADMIN_TOKEN_FILE: /seed/admin-token
+  SSRF_ALLOWED_HOSTS: flagmatrix.demo.internal
 
 volumes:
   pgdata:
-  seed:
-  runner-artifacts:
-  caddy-data:
-  caddy-config:
+  secrets:   # admin API token, written by flagsmith-bootstrap, read by the seeder and FlagMatrix
+  seed:      # Flagsmith environment key, written by the seeder, read by crave-web and crave-pricing
+  flagmatrix-data:
 
 services:
+  # ---------------------------------------------------------------- Flagsmith (self-hosted)
   postgres:
     image: postgres:15.5-alpine
     environment:
@@ -71,7 +72,7 @@ services:
       start_period: 20s
 
   migrate-db:
-    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
     command:
       - migrate
     environment:
@@ -83,7 +84,7 @@ services:
         condition: service_healthy
 
   flagsmith:
-    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
     command:
       - serve
     environment:
@@ -94,53 +95,52 @@ services:
       migrate-db:
         condition: service_completed_successfully
 
-  # The flagsmith_processor service is only needed if TASK_RUN_METHOD set to TASK_PROCESSOR
-  # in the application environment
+  # Only needed because TASK_RUN_METHOD is TASK_PROCESSOR (webhooks, experimentation events).
   flagsmith-task-processor:
-    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
     environment:
       <<: *flagsmith-env
-    ports:
-      - "127.0.0.1:8001:8000"
     depends_on:
       migrate-db:
         condition: service_completed_successfully
     command: run-task-processor
 
-  # One-shot: ensures the demo admin exists and writes its API token to the seed volume.
+  # One-shot: ensures the demo admin exists and writes its API token (just the token) to the
+  # secrets volume, the way a founder would hand FlagMatrix a Flagsmith admin token.
   flagsmith-bootstrap:
-    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    image: ${FLAGSMITH_IMAGE:-docker.flagsmith.com/flagsmith/flagsmith:latest}
     user: root
     entrypoint: ["sh", "-c"]
     command:
-      - python manage.py shell < /seedtools/admin_token.py | grep '^FLAGMATRIX_ADMIN_TOKEN=' > /seed/admin-token && chmod 644 /seed/admin-token && echo 'admin token ready'
+      - >-
+        python manage.py shell < /seedtools/admin_token.py | grep '^FLAGMATRIX_ADMIN_TOKEN=' | cut -d= -f2 | tr -d '\n' > /secrets/admin-token
+        && test -s /secrets/admin-token && chmod 644 /secrets/admin-token && echo 'admin token ready'
     environment:
       <<: *flagsmith-env
-      FLAGMATRIX_ADMIN_EMAIL: ${FLAGMATRIX_ADMIN_EMAIL:-admin@flagmatrix.local}
-      FLAGMATRIX_ADMIN_PASSWORD: ${FLAGMATRIX_ADMIN_PASSWORD:-flagmatrix-demo}
+      FLAGMATRIX_ADMIN_EMAIL: admin@flagmatrix.local
+      FLAGMATRIX_ADMIN_PASSWORD: flagmatrix-demo
     volumes:
-      - ./infra/seeder:/seedtools:ro
-      - seed:/seed
+      - ./seeder:/seedtools:ro
+      - secrets:/secrets
     healthcheck:
       disable: true
     depends_on:
       migrate-db:
         condition: service_completed_successfully
 
-  # One-shot, idempotent: org, project, environment, segments, flags, overrides,
-  # Postgres experimentation warehouse, order_placed metric and the running
-  # checkout_flow experiment. Writes the environment key to /seed/flagsmith.json.
+  # One-shot, idempotent: org, project, environment, segments (with priorities), flags with
+  # descriptions, overrides, the Postgres experimentation warehouse, the order_placed metric and
+  # the running "Checkout flow A/B/C" experiment. Writes the environment key to /seed/flagsmith.json.
   seeder:
     image: node:22-alpine
     command: ["node", "/seedtools/seed.mjs"]
     environment:
       FLAGSMITH_ADMIN_API_URL: http://flagsmith:8000/api/v1
-      FLAGMATRIX_ADMIN_TOKEN_FILE: /seed/admin-token
+      FLAGMATRIX_ADMIN_TOKEN_FILE: /secrets/admin-token
       FLAGMATRIX_SEED_OUTPUT: /seed/flagsmith.json
-      # Flagsmith posts feature-state changes here; Studio re-runs the matrix (live re-run).
-      FLAGMATRIX_WEBHOOK_URL: ${FLAGMATRIX_WEBHOOK_URL:-http://studio.fm.internal:4000/api/flagsmith-webhook}
     volumes:
-      - ./infra/seeder:/seedtools:ro
+      - ./seeder:/seedtools:ro
+      - secrets:/secrets:ro
       - seed:/seed
     depends_on:
       flagsmith:
@@ -148,175 +148,100 @@ services:
       flagsmith-bootstrap:
         condition: service_completed_successfully
 
-  crave:
-    build:
-      context: .
-      dockerfile: apps/crave/Dockerfile
+  # ---------------------------------------------------------------- Crave (the app under test)
+  crave-web:
+    build: ./crave-web
     environment:
-      <<: *seed-env
       PORT: 3000
-      # Server-side SDK → Safe Shim → Flagsmith. Ordinary requests pass through untouched.
-      FLAGSMITH_API_URL: http://shim:4001/api/v1
-      # Browser SDK talks to Flagsmith directly; FlagMatrix tiles reroute it to the shim.
-      FLAGSMITH_BROWSER_API_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}/api/v1/
-      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY:-}
+      # Server-side SDK -> FlagMatrix Safe Shim -> Flagsmith. Ordinary requests pass through untouched.
+      FLAGSMITH_API_URL: http://flagmatrix:4001/api/v1
+      FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
+      # Browser SDK talks to Flagsmith directly. FlagMatrix reroutes it in preview tiles; Crave's
+      # browser code contains nothing about FlagMatrix.
+      FLAGSMITH_BROWSER_API_URL: http://localhost:8000/api/v1/
+      PRICING_URL: http://crave-pricing:8080
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
       - seed:/seed:ro
     depends_on:
-      shim:
+      seeder:
+        condition: service_completed_successfully
+      crave-pricing:
         condition: service_started
+
+  crave-pricing:
+    build: ./crave-pricing
+    environment:
+      PORT: 8080
+      # Java Flagsmith SDK -> FlagMatrix Safe Shim -> Flagsmith.
+      FLAGSMITH_API_URL: http://flagmatrix:4001/api/v1
+      FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
+    volumes:
+      - seed:/seed:ro
+    depends_on:
       seeder:
         condition: service_completed_successfully
 
-  shim:
+  # ---------------------------------------------------------------- FlagMatrix (founder-style)
+  flagmatrix:
     build:
-      context: .
-      dockerfile: packages/shim/Dockerfile
+      context: ../flagmatrix
     environment:
-      PORT: 4001
       FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
-      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:4000
-    ports:
-      - "127.0.0.1:4001:4001"
-    depends_on:
-      - flagsmith
-
-  runner:
-    build:
-      context: .
-      dockerfile: packages/runner/Dockerfile
-    environment:
-      PORT: 4002
-      # No APP_BASE_URL: each matrix's app.baseUrl (set per app by Studio / the CLI) is used as-is.
-      FLAGMATRIX_SHIM_URL: http://shim:4001
-      ARTIFACTS_DIR: /app/artifacts
-      MAX_WORKERS: 4
-      MATRIX_PATH: /app/packages/contracts/examples/crave.matrix.json
-      # Must match Crave's FLAGSMITH_BROWSER_API_URL so tile traffic is rerouted to the shim.
-      FLAGSMITH_BROWSER_API_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}/api/v1
-      <<: *seed-env
-      FLAGSMITH_ADMIN_API_URL: http://flagsmith:8000/api/v1
-    ports:
-      - "127.0.0.1:4002:4002"
+      FLAGSMITH_ADMIN_TOKEN_FILE: /run/flagmatrix/admin-token
+      FLAGSMITH_BROWSER_API_URL: http://localhost:8000/api/v1
+      # The Studio URL as Flagsmith reaches it (enables the live re-run webhook).
+      FLAGMATRIX_PUBLIC_URL: http://flagmatrix.demo.internal:4000
     volumes:
-      - runner-artifacts:/app/artifacts
-      - ./packages/contracts/examples:/app/packages/contracts/examples:ro
-      - seed:/seed:ro
-    depends_on:
-      - crave
-      - pulse
-      - shim
-
-  studio:
-    build:
-      context: .
-      dockerfile: packages/studio/Dockerfile
-    environment:
-      PORT: 4000
-      RUNNER_URL: http://runner:4002
-      CRAVE_PUBLIC_URL: ${CRAVE_PUBLIC_URL:-http://localhost:3000}
-      FLAGSMITH_PUBLIC_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}
-      FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
-      # Apps the Studio can run. baseUrl = the app as the runner sees it; publicUrl = "open app" link;
-      # seedFile = where that app's seeder wrote its Flagsmith environment key.
-      FLAGMATRIX_APPS: '[{"id":"crave","label":"Crave","matrix":"/app/packages/contracts/examples/crave.matrix.json","baseUrl":"http://crave:3000","publicUrl":"${CRAVE_PUBLIC_URL:-http://localhost:3000}","seedFile":"/seed/flagsmith.json"},{"id":"pulse","label":"Pulse","matrix":"/app/packages/contracts/examples/pulse.matrix.json","baseUrl":"http://pulse:3001","publicUrl":"${PULSE_PUBLIC_URL:-http://localhost:3001}","seedFile":"/seed/pulse.json"}]'
+      - ./flagmatrix.yml:/config/flagmatrix.yml:ro
+      - flagmatrix-data:/data
+      - secrets:/run/flagmatrix:ro
     ports:
       - "127.0.0.1:4000:4000"
-    volumes:
-      - seed:/seed:ro
+      - "127.0.0.1:4001:4001"
     networks:
       default:
         aliases:
-          - studio.fm.internal
+          - flagmatrix.demo.internal
     depends_on:
-      - runner
+      seeder:
+        condition: service_completed_successfully
 
-  flagmatrix-check:
+  # One-shot: registers the Flagsmith webhook through FlagMatrix's own API, so every flag or
+  # segment change in Flagsmith triggers a re-run of the matrix (the "live re-run" feature).
+  webhook:
+    image: node:22-alpine
+    restart: "no"
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        const url = "http://flagmatrix:4000/api/apps/crave/webhook";
+        for (let i = 0; i < 30; i++) {
+          try {
+            const r = await fetch(url, { method: "POST" });
+            const t = await r.text();
+            console.log("[webhook]", r.status, t.slice(0, 300));
+            if (r.ok) process.exit(0);
+          } catch (e) { console.log("[webhook] retrying:", e.message); }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        process.exit(1);
+    depends_on:
+      flagmatrix:
+        condition: service_healthy
+
+  # CI-style check: `docker compose --profile check run --rm check`
+  # Exit code 0 = every version passed and no test data reached the experiment, 1 = a failure.
+  check:
     profiles: ["check"]
     build:
-      context: .
-      dockerfile: packages/cli/Dockerfile
-    environment:
-      <<: *seed-env
-      FLAGMATRIX_SHIM_URL: http://shim:4001
-      APP_BASE_URL: http://crave:3000
-      FLAGSMITH_ADMIN_API_URL: http://flagsmith:8000/api/v1
-      FLAGSMITH_BROWSER_API_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}/api/v1
-    command:
-      - npm
-      - exec
-      - --workspace
-      - "@flagmatrix/cli"
-      - flagmatrix
-      - check
-      - --
-      - --url
-      - http://crave:3000
-      - --matrix
-      - /app/packages/contracts/examples/crave.matrix.json
-      - --shim-url
-      - http://shim:4001
-      - --report
-      - /reports/flagmatrix-report.html
+      context: ../flagmatrix
+    command: ["check", "--server", "http://flagmatrix:4000", "--app", "crave", "--report", "/reports/flagmatrix-report.html"]
     volumes:
       - ./flagmatrix-report:/reports
-      - seed:/seed:ro
     depends_on:
-      - crave
-      - shim
-
-  caddy:
-    profiles: ["tls"]
-    image: caddy:2-alpine
-    environment:
-      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - studio
-      - crave
-      - pulse
-      - runner
-
-  
-  # Pulse: a second example app (browser-only flags, zero FlagMatrix code) with
-  # its own Flagsmith project, seeded into /seed/pulse.json.
-  seeder-pulse:
-    image: node:22-alpine
-    command: ["node", "/seedtools/seed-pulse.mjs"]
-    environment:
-      FLAGSMITH_ADMIN_API_URL: http://flagsmith:8000/api/v1
-      FLAGMATRIX_ADMIN_TOKEN_FILE: /seed/admin-token
-      FLAGMATRIX_SEED_OUTPUT: /seed/pulse.json
-    volumes:
-      - ./infra/seeder:/seedtools:ro
-      - seed:/seed
-    depends_on:
-      flagsmith:
-        condition: service_started
-      flagsmith-bootstrap:
-        condition: service_completed_successfully
-
-  pulse:
-    build:
-      context: .
-      dockerfile: apps/pulse/Dockerfile
-    environment:
-      PORT: 3001
-      PULSE_SEED_FILE: /seed/pulse.json
-      FLAGSMITH_BROWSER_API_URL: ${FLAGSMITH_PUBLIC_URL:-http://localhost:8000}/api/v1/
-    ports:
-      - "127.0.0.1:3001:3001"
-    volumes:
-      - seed:/seed:ro
-    depends_on:
-      seeder-pulse:
-        condition: service_completed_successfully
+      flagmatrix:
+        condition: service_healthy

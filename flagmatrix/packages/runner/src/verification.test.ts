@@ -78,10 +78,10 @@ test("the run's matrix environment key wins over env; placeholders fall back to 
     urls.push(req.url ?? "");
     res.end(JSON.stringify({ results: [] }));
   });
-  await fetchVerification({ env, environmentKey: "pulse-env", countExperimentEvents: async () => 0 });
-  await fetchVerification({ env, environmentKey: "REPLACED_BY_SEEDER", countExperimentEvents: async () => 0 });
+  await fetchVerification({ env, environmentKey: "app-env", countExperimentEvents: async () => 0 });
+  await fetchVerification({ env, environmentKey: "<your-environment-key>", countExperimentEvents: async () => 0 });
   await fetchVerification({ env, countExperimentEvents: async () => 0 });
-  assert.deepEqual(urls.map((u) => u.split("/")[4]), ["pulse-env", "qa-env", "qa-env"]);
-  assert.equal(usableEnvironmentKey("REPLACED_BY_SEEDER"), undefined);
+  assert.deepEqual(urls.map((u) => u.split("/")[4]), ["app-env", "qa-env", "qa-env"]);
+  assert.equal(usableEnvironmentKey("<your-environment-key>"), undefined);
   assert.equal(usableEnvironmentKey(" real "), "real");
 });

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="dev.flagmatrix.shim.ShimServerTest" time="2.606" tests="19" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="dev.flagmatrix.shim.ShimServerTest" time="2.824" tests="19" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="21"/>
     <property name="sun.jnu.encoding" value="ANSI_X3.4-1968"/>
-    <property name="java.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/test-classes:/home/user/flagmatrix/flagmatrix/shim/target/classes:/root/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar:/root/.m2/repository/com/networknt/json-schema-validator/1.5.6/json-schema-validator-1.5.6.jar:/root/.m2/repository/com/ethlo/time/itu/1.10.3/itu-1.10.3.jar:/root/.m2/repository/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.18.1/jackson-dataformat-yaml-2.18.1.jar:/root/.m2/repository/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar:/root/.m2/repository/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar:/root/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/root/.m2/repository/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar:/root/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.11.4/junit-jupiter-engine-5.11.4.jar:/root/.m2/repository/org/junit/platform/junit-platform-engine/1.11.4/junit-platform-engine-1.11.4.jar:"/>
+    <property name="java.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/test-classes:/home/user/flagmatrix/flagmatrix/shim/target/classes:/root/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar:/root/.m2/repository/com/networknt/json-schema-validator/1.5.6/json-schema-validator-1.5.6.jar:/root/.m2/repository/com/ethlo/time/itu/1.10.3/itu-1.10.3.jar:/root/.m2/repository/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.18.1/jackson-dataformat-yaml-2.18.1.jar:/root/.m2/repository/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar:/root/.m2/repository/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/root/.m2/repository/org/slf4j/slf4j-nop/2.0.16/slf4j-nop-2.0.16.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar:/root/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/root/.m2/repository/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar:/root/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.11.4/junit-jupiter-engine-5.11.4.jar:/root/.m2/repository/org/junit/platform/junit-platform-engine/1.11.4/junit-platform-engine-1.11.4.jar:"/>
     <property name="https.proxyPort" value="45759"/>
     <property name="java.vm.vendor" value="Ubuntu"/>
     <property name="sun.arch.data.model" value="64"/>
@@ -14,10 +14,10 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="US"/>
     <property name="sun.boot.library.path" value="/usr/lib/jvm/java-21-openjdk-amd64/lib"/>
-    <property name="sun.java.command" value="/home/user/flagmatrix/flagmatrix/shim/target/surefire/surefirebooter-20261127205717102_3.jar /home/user/flagmatrix/flagmatrix/shim/target/surefire 2026-11-27T20-57-17_059-jvmRun1 surefire-20261127205717102_1tmp surefire_0-20261127205717102_2tmp"/>
+    <property name="sun.java.command" value="/home/user/flagmatrix/flagmatrix/shim/target/surefire/surefirebooter-20261127210742260_3.jar /home/user/flagmatrix/flagmatrix/shim/target/surefire 2026-11-27T21-07-42_172-jvmRun1 surefire-20261127210742260_1tmp surefire_0-20261127210742260_2tmp"/>
     <property name="http.nonProxyHosts" value="localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local"/>
     <property name="jdk.debug" value="release"/>
-    <property name="surefire.test.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/test-classes:/home/user/flagmatrix/flagmatrix/shim/target/classes:/root/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar:/root/.m2/repository/com/networknt/json-schema-validator/1.5.6/json-schema-validator-1.5.6.jar:/root/.m2/repository/com/ethlo/time/itu/1.10.3/itu-1.10.3.jar:/root/.m2/repository/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.18.1/jackson-dataformat-yaml-2.18.1.jar:/root/.m2/repository/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar:/root/.m2/repository/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar:/root/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/root/.m2/repository/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar:/root/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.11.4/junit-jupiter-engine-5.11.4.jar:/root/.m2/repository/org/junit/platform/junit-platform-engine/1.11.4/junit-platform-engine-1.11.4.jar:"/>
+    <property name="surefire.test.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/test-classes:/home/user/flagmatrix/flagmatrix/shim/target/classes:/root/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar:/root/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar:/root/.m2/repository/com/networknt/json-schema-validator/1.5.6/json-schema-validator-1.5.6.jar:/root/.m2/repository/com/ethlo/time/itu/1.10.3/itu-1.10.3.jar:/root/.m2/repository/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.18.1/jackson-dataformat-yaml-2.18.1.jar:/root/.m2/repository/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar:/root/.m2/repository/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/root/.m2/repository/org/slf4j/slf4j-nop/2.0.16/slf4j-nop-2.0.16.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar:/root/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/root/.m2/repository/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar:/root/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.11.4/junit-jupiter-params-5.11.4.jar:/root/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.11.4/junit-jupiter-engine-5.11.4.jar:/root/.m2/repository/org/junit/platform/junit-platform-engine/1.11.4/junit-platform-engine-1.11.4.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
     <property name="user.home" value="/root"/>
     <property name="jdk.http.auth.tunneling.disabledSchemes" value=""/>
@@ -33,7 +33,7 @@
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="jdk.http.auth.proxying.disabledSchemes" value=""/>
-    <property name="surefire.real.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/surefire/surefirebooter-20261127205717102_3.jar"/>
+    <property name="surefire.real.class.path" value="/home/user/flagmatrix/flagmatrix/shim/target/surefire/surefirebooter-20261127210742260_3.jar"/>
     <property name="javax.net.ssl.trustStore" value="/etc/ssl/certs/java/cacerts"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="21.0.13.1+2-1-24.04.1-Ubuntu"/>
@@ -61,28 +61,23 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="65.0"/>
   </properties>
-  <testcase name="rejectsSchemaViolationsWithInvalidPlanDetail" classname="dev.flagmatrix.shim.ShimServerTest" time="0.689">
-    <system-err><![CDATA[SLF4J(W): No SLF4J providers were found.
-SLF4J(W): Defaulting to no-operation (NOP) logger implementation
-SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
-]]></system-err>
-  </testcase>
-  <testcase name="putPlanResetsStats" classname="dev.flagmatrix.shim.ShimServerTest" time="0.138"/>
-  <testcase name="jsonNumbersAreFormattedLikeJavaScript" classname="dev.flagmatrix.shim.ShimServerTest" time="0.004"/>
-  <testcase name="nonJsonResponsesAreForwardedByteForByteForSlotsToo" classname="dev.flagmatrix.shim.ShimServerTest" time="0.055"/>
-  <testcase name="eventsAreBlockedWithoutASlotAndOnAnalyticsPaths" classname="dev.flagmatrix.shim.ShimServerTest" time="0.055"/>
-  <testcase name="queryIdentifierAndTransientAreStrippedFromTheForwardedIdentityRequest" classname="dev.flagmatrix.shim.ShimServerTest" time="0.075"/>
-  <testcase name="shimValidatesPlansRejectsUnknownSlotsAndQuarantinesSlotEvents" classname="dev.flagmatrix.shim.ShimServerTest" time="0.179"/>
-  <testcase name="requestsWithoutASlotPassThroughUnchangedWhileAPlanIsActive" classname="dev.flagmatrix.shim.ShimServerTest" time="0.054"/>
-  <testcase name="slotIdentityGetAndPostReturnFlagsAndTraitsAfterTransientEvaluation" classname="dev.flagmatrix.shim.ShimServerTest" time="0.144"/>
+  <testcase name="rejectsSchemaViolationsWithInvalidPlanDetail" classname="dev.flagmatrix.shim.ShimServerTest" time="0.775"/>
+  <testcase name="putPlanResetsStats" classname="dev.flagmatrix.shim.ShimServerTest" time="0.15"/>
+  <testcase name="jsonNumbersAreFormattedLikeJavaScript" classname="dev.flagmatrix.shim.ShimServerTest" time="0.006"/>
+  <testcase name="nonJsonResponsesAreForwardedByteForByteForSlotsToo" classname="dev.flagmatrix.shim.ShimServerTest" time="0.063"/>
+  <testcase name="eventsAreBlockedWithoutASlotAndOnAnalyticsPaths" classname="dev.flagmatrix.shim.ShimServerTest" time="0.065"/>
+  <testcase name="queryIdentifierAndTransientAreStrippedFromTheForwardedIdentityRequest" classname="dev.flagmatrix.shim.ShimServerTest" time="0.082"/>
+  <testcase name="shimValidatesPlansRejectsUnknownSlotsAndQuarantinesSlotEvents" classname="dev.flagmatrix.shim.ShimServerTest" time="0.199"/>
+  <testcase name="requestsWithoutASlotPassThroughUnchangedWhileAPlanIsActive" classname="dev.flagmatrix.shim.ShimServerTest" time="0.06"/>
+  <testcase name="slotIdentityGetAndPostReturnFlagsAndTraitsAfterTransientEvaluation" classname="dev.flagmatrix.shim.ShimServerTest" time="0.154"/>
   <testcase name="planEndpointReturnsNormalisedPlanAndSupportsDelete" classname="dev.flagmatrix.shim.ShimServerTest" time="0.231"/>
-  <testcase name="failsClosedOnMalformedEmptyAndMismatchedSlotIdentification" classname="dev.flagmatrix.shim.ShimServerTest" time="0.448"/>
-  <testcase name="slotFlagsGetUsesTransientIdentityEvaluationAndReturnsTheOverriddenFlagsArray" classname="dev.flagmatrix.shim.ShimServerTest" time="0.052"/>
-  <testcase name="slotWritesAreBlockedButUnslottedWritesPassThrough" classname="dev.flagmatrix.shim.ShimServerTest" time="0.095"/>
-  <testcase name="upstreamFailureReturns502" classname="dev.flagmatrix.shim.ShimServerTest" time="0.009"/>
-  <testcase name="unknownSlotWithoutAnyPlanIsRejected" classname="dev.flagmatrix.shim.ShimServerTest" time="0.05"/>
-  <testcase name="rejectsDuplicateSlotIds" classname="dev.flagmatrix.shim.ShimServerTest" time="0.006"/>
-  <testcase name="statsShapeWithoutPlan" classname="dev.flagmatrix.shim.ShimServerTest" time="0.053"/>
-  <testcase name="upstreamStatusAndHeadersAreCopiedAndPathPrefixIsStripped" classname="dev.flagmatrix.shim.ShimServerTest" time="0.141"/>
-  <testcase name="corsPreflightReflectsRequestedHeaders" classname="dev.flagmatrix.shim.ShimServerTest" time="0.099"/>
+  <testcase name="failsClosedOnMalformedEmptyAndMismatchedSlotIdentification" classname="dev.flagmatrix.shim.ShimServerTest" time="0.463"/>
+  <testcase name="slotFlagsGetUsesTransientIdentityEvaluationAndReturnsTheOverriddenFlagsArray" classname="dev.flagmatrix.shim.ShimServerTest" time="0.06"/>
+  <testcase name="slotWritesAreBlockedButUnslottedWritesPassThrough" classname="dev.flagmatrix.shim.ShimServerTest" time="0.103"/>
+  <testcase name="upstreamFailureReturns502" classname="dev.flagmatrix.shim.ShimServerTest" time="0.014"/>
+  <testcase name="unknownSlotWithoutAnyPlanIsRejected" classname="dev.flagmatrix.shim.ShimServerTest" time="0.057"/>
+  <testcase name="rejectsDuplicateSlotIds" classname="dev.flagmatrix.shim.ShimServerTest" time="0.011"/>
+  <testcase name="statsShapeWithoutPlan" classname="dev.flagmatrix.shim.ShimServerTest" time="0.052"/>
+  <testcase name="upstreamStatusAndHeadersAreCopiedAndPathPrefixIsStripped" classname="dev.flagmatrix.shim.ShimServerTest" time="0.165"/>
+  <testcase name="corsPreflightReflectsRequestedHeaders" classname="dev.flagmatrix.shim.ShimServerTest" time="0.098"/>
 </testsuite>

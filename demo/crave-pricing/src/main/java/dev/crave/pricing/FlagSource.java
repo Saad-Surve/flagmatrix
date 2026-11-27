@@ -45,12 +45,13 @@ class FlagSource {
       Flags flags = sdk.getIdentityFlags(identity, traits == null ? Map.of() : traits, preview);
       DeliveryConfig delivery = json(flags, "delivery_eta_mode", DeliveryConfig.class, DeliveryConfig.standard());
       SplitPayConfig split = json(flags, "split_pay_config", SplitPayConfig.class, SplitPayConfig.defaults());
+      int discountPct = json(flags, "member_discount", MemberDiscount.class, new MemberDiscount(0)).discountPct();
       boolean surge = flags.isFeatureEnabled("surge_fee_banner");
       int surgeFee = surge ? surgeFee(flags) : 0;
       log.info("flags identity={} source=flagsmith eta={}min/{} fee={} discountPct={} surge={} splitMin={}",
-          identity, delivery.etaMins(), delivery.label(), delivery.fee(), delivery.discountPct(), surge,
+          identity, delivery.etaMins(), delivery.label(), delivery.fee(), discountPct, surge,
           split.minOrderValue());
-      return new PricingFlags(delivery, surge, surgeFee, split);
+      return new PricingFlags(delivery, surge, surgeFee, split, discountPct);
     } catch (Exception e) {
       log.warn("flags identity={} source=defaults reason={}", identity, e.toString());
       return PricingFlags.defaults();

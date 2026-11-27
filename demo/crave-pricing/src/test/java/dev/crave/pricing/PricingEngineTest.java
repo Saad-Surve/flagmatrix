@@ -15,7 +15,11 @@ class PricingEngineTest {
   }
 
   private static PricingFlags flags(DeliveryConfig delivery, boolean surge) {
-    return new PricingFlags(delivery, surge, 19, new SplitPayConfig(3, 240));
+    return flags(delivery, surge, 0);
+  }
+
+  private static PricingFlags flags(DeliveryConfig delivery, boolean surge, int memberDiscountPct) {
+    return new PricingFlags(delivery, surge, 19, new SplitPayConfig(3, 240), memberDiscountPct);
   }
 
   @Test
@@ -30,7 +34,7 @@ class PricingEngineTest {
 
   @Test
   void freeMetroPaysExpressFeeAndSurge() {
-    Quote quote = engine.quote(request("classic", burger), flags(new DeliveryConfig(18, 29, "Express", 0, 0), true));
+    Quote quote = engine.quote(request("classic", burger), flags(new DeliveryConfig(18, 29, "Express", 0), true));
     assertEquals(29, quote.deliveryFee());
     assertEquals(19, quote.surge());
     assertEquals(297, quote.total());
@@ -39,7 +43,7 @@ class PricingEngineTest {
 
   @Test
   void freeDeliveryThresholdWaivesFee() {
-    var delivery = new DeliveryConfig(18, 29, "Express", 300, 0);
+    var delivery = new DeliveryConfig(18, 29, "Express", 300);
     List<CartLine> cart = List.of(new CartLine("a", "A", 249, 1), new CartLine("b", "B", 99, 1));
     assertEquals(0, engine.quote(request("classic", cart), flags(delivery, false)).deliveryFee());
     assertEquals(29, engine.quote(request("classic", burger), flags(delivery, false)).deliveryFee());
@@ -47,15 +51,15 @@ class PricingEngineTest {
 
   @Test
   void discountIsRoundedDown() {
-    var delivery = new DeliveryConfig(26, 0, "Priority", 0, 10);
-    Quote quote = engine.quote(request("classic", burger), flags(delivery, false));
+    var delivery = new DeliveryConfig(26, 0, "Priority", 0);
+    Quote quote = engine.quote(request("classic", burger), flags(delivery, false, 10));
     assertEquals(24, quote.discount());
     assertEquals(225, quote.total());
   }
 
   @Test
   void emptyCartTotalsZeroButKeepsEta() {
-    Quote quote = engine.quote(request("classic", List.of()), flags(new DeliveryConfig(18, 29, "Express", 0, 0), true));
+    Quote quote = engine.quote(request("classic", List.of()), flags(new DeliveryConfig(18, 29, "Express", 0), true));
     assertEquals(0, quote.total());
     assertEquals(0, quote.surge());
     assertEquals(18, quote.etaMins());
@@ -63,7 +67,7 @@ class PricingEngineTest {
 
   @Test
   void splitPaySchedulesInstalments() {
-    Quote quote = engine.quote(request("split_pay", burger), flags(new DeliveryConfig(18, 29, "Express", 0, 0), true));
+    Quote quote = engine.quote(request("split_pay", burger), flags(new DeliveryConfig(18, 29, "Express", 0), true));
     PaymentOption option = quote.paymentOptions().get(0);
     assertEquals("split", option.id());
     assertEquals(3, option.installments());

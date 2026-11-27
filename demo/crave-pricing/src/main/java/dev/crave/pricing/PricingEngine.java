@@ -12,7 +12,7 @@ final class PricingEngine {
     int subtotal = request.lines().stream().mapToInt(line -> line.price() * Math.max(0, line.qty())).sum();
     boolean empty = subtotal == 0;
 
-    int discount = subtotal * delivery.discountPct() / 100;
+    int discount = subtotal * flags.memberDiscountPct() / 100;
     int deliveryFee = delivery.freeAbove() > 0 && subtotal >= delivery.freeAbove() ? 0 : delivery.fee();
     int surge = flags.surge() && !empty ? flags.surgeFee() : 0;
     int total = empty ? 0 : subtotal - discount + deliveryFee + surge;

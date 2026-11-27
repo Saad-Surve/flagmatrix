@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// FlagMatrix auto-seeder: makes a self-hosted Flagsmith ready for the Crave demo
-// with zero manual key copying. Idempotent: safe to run on every `docker compose up`.
+// Crave demo seeder: makes a self-hosted Flagsmith ready for the Crave demo with zero manual
+// key copying. Idempotent: safe to run on every `docker compose up`.
 //
-// Needs an admin API token (FLAGMATRIX_ADMIN_TOKEN, or a file at
-// FLAGMATRIX_ADMIN_TOKEN_FILE written by admin_token.py). Writes the resulting
-// keys to FLAGMATRIX_SEED_OUTPUT (default ./flagmatrix-seed.json).
+// Needs an admin API token (FLAGMATRIX_ADMIN_TOKEN, or a file at FLAGMATRIX_ADMIN_TOKEN_FILE:
+// the token alone, or a FLAGMATRIX_ADMIN_TOKEN=<token> line). Writes the environment key
+// to FLAGMATRIX_SEED_OUTPUT (default ./flagmatrix-seed.json) for crave-web and crave-pricing.
+// This script knows nothing about FlagMatrix: it only prepares Flagsmith like a founder would.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
 import path from "node:path";
 
 const API = (process.env.FLAGSMITH_ADMIN_API_URL ?? "http://localhost:8000/api/v1").replace(/\/+$/, "");
@@ -14,8 +14,6 @@ const ORG = process.env.FLAGMATRIX_ORG ?? "FlagMatrix Demo";
 const PROJECT = process.env.FLAGMATRIX_PROJECT ?? "Crave";
 const ENVIRONMENT = process.env.FLAGMATRIX_ENVIRONMENT ?? "Development";
 const OUTPUT = path.resolve(process.env.FLAGMATRIX_SEED_OUTPUT ?? "flagmatrix-seed.json");
-// Where Flagsmith (task processor) POSTs change events; empty disables webhook registration.
-const WEBHOOK_URL = process.env.FLAGMATRIX_WEBHOOK_URL ?? "";
 
 const token = await resolveToken();
 const log = (...args) => console.log("[seeder]", ...args);
@@ -26,8 +24,9 @@ async function resolveToken() {
   if (!file) throw new Error("Set FLAGMATRIX_ADMIN_TOKEN or FLAGMATRIX_ADMIN_TOKEN_FILE");
   const text = await readFile(file, "utf8");
   const match = text.match(/FLAGMATRIX_ADMIN_TOKEN=(\w+)/);
-  if (!match) throw new Error(`No FLAGMATRIX_ADMIN_TOKEN=<token> line in ${file}`);
-  return match[1];
+  const token = (match ? match[1] : text).trim();
+  if (!token) throw new Error(`No admin token in ${file}`);
+  return token;
 }
 
 async function api(method, route, body) {
@@ -69,20 +68,37 @@ async function ensure(listRoute, match, createRoute, body) {
 // ---- demo definition --------------------------------------------------------
 
 const SEGMENTS = [
-  { name: "free_metro_users", description: "Free plan users in metro cities", conditions: [["plan", "EQUAL", "free"], ["city_tier", "EQUAL", "metro"]] },
-  { name: "vip_beta", description: "Opted into the beta programme", conditions: [["beta_opt_in", "EQUAL", "true"]] },
-  { name: "pro_members", description: "Crave Pro subscribers", conditions: [["plan", "EQUAL", "pro"]] },
+  {
+    name: "free_metro_users",
+    description: "Free-plan customers who order from a metro city (plan is free and city tier is metro). The target of the delivery-fee and upsell experiments.",
+    conditions: [["plan", "EQUAL", "free"], ["city_tier", "EQUAL", "metro"]],
+  },
+  {
+    name: "vip_beta",
+    description: "Customers who opted into the beta programme. Always wins over other segments so beta testers never see upsells or surge pricing.",
+    conditions: [["beta_opt_in", "EQUAL", "true"]],
+  },
+  {
+    name: "pro_members",
+    description: "Crave Pro subscribers (plan is pro): free delivery, 10% member discount and no upsells.",
+    conditions: [["plan", "EQUAL", "pro"]],
+  },
 ];
 
 const STANDARD_ETA = JSON.stringify({ etaMins: 38, fee: 0, label: "Standard" });
 const EXPRESS_ETA = JSON.stringify({ etaMins: 18, fee: 29, label: "Express" });
 const PRO_ETA = JSON.stringify({ etaMins: 26, fee: 0, label: "Priority" });
+const PRO_DISCOUNT = JSON.stringify({ discountPct: 10 });
+const BETA_ETA = JSON.stringify({ etaMins: 22, fee: 0, label: "Beta Priority" });
+const SURGE = JSON.stringify({ surgeFee: 19 });
+const SPLIT_PAY = JSON.stringify({ installments: 3, minOrderValue: 240 });
 
-// Segment overrides, highest priority first (Flagsmith priority 0 wins).
+// Segment overrides are listed highest priority first (Flagsmith priority 0 wins). A VIP beta
+// tester on the free plan in a metro city matches free_metro_users too; vip_beta must win.
 const FEATURES = [
   {
     name: "checkout_flow",
-    description: "A/B/C checkout experiment: classic vs express bottom sheet vs split pay",
+    description: "A/B/C checkout experiment: classic review screen vs express bottom sheet vs split pay (3 instalments). Exposure is recorded in the browser; metric is order_placed.",
     type: "MULTIVARIATE",
     enabled: true,
     value: "classic",
@@ -90,18 +106,19 @@ const FEATURES = [
   },
   {
     name: "delivery_eta_mode",
-    description: "Server-side JSON remote config for delivery ETA and fee",
+    description: "Server-side JSON remote config read by the pricing service: delivery time, delivery fee and label per customer segment.",
     type: "STANDARD",
     enabled: true,
     value: STANDARD_ETA,
     overrides: [
+      { segment: "vip_beta", enabled: true, value: BETA_ETA },
       { segment: "pro_members", enabled: true, value: PRO_ETA },
       { segment: "free_metro_users", enabled: true, value: EXPRESS_ETA },
     ],
   },
   {
     name: "loyalty_upsell_bar",
-    description: "Sticky loyalty upsell bar pinned to the bottom of the screen",
+    description: "Sticky Crave Pro upsell bar pinned to the bottom of the screen. On for free metro users; off for beta testers and Pro members.",
     type: "STANDARD",
     enabled: false,
     overrides: [
@@ -112,13 +129,30 @@ const FEATURES = [
   },
   {
     name: "surge_fee_banner",
-    description: "Surge pricing banner for busy metro hours",
+    description: "Surge pricing for busy metro hours: shows the banner in the app and adds the surge fee (value: surgeFee) in the pricing service.",
     type: "STANDARD",
     enabled: false,
+    value: SURGE,
     overrides: [
       { segment: "vip_beta", enabled: false },
-      { segment: "free_metro_users", enabled: true },
+      { segment: "pro_members", enabled: false },
+      { segment: "free_metro_users", enabled: true, value: SURGE },
     ],
+  },
+  {
+    name: "member_discount",
+    description: "Server-side JSON remote config: percentage taken off the cart for Crave Pro members (off for everyone else).",
+    type: "STANDARD",
+    enabled: false,
+    value: PRO_DISCOUNT,
+    overrides: [{ segment: "pro_members", enabled: true, value: PRO_DISCOUNT }],
+  },
+  {
+    name: "split_pay_config",
+    description: "Server-side JSON remote config for Split Pay in the pricing service: number of instalments and the minimum order value that qualifies.",
+    type: "STANDARD",
+    enabled: true,
+    value: SPLIT_PAY,
   },
 ];
 
@@ -136,7 +170,14 @@ async function seedSegments(projectId) {
   const existing = list(await api("GET", `/projects/${projectId}/segments/?page_size=100`));
   for (const segment of SEGMENTS) {
     const found = existing.find((candidate) => candidate.name === segment.name);
-    if (found) { ids[segment.name] = found.id; continue; }
+    if (found) {
+      ids[segment.name] = found.id;
+      if (found.description !== segment.description) {
+        await api("PATCH", `/projects/${projectId}/segments/${found.id}/`, { description: segment.description });
+        log(`segment ${segment.name} description updated`);
+      }
+      continue;
+    }
     const created = await api("POST", `/projects/${projectId}/segments/`, {
       name: segment.name,
       description: segment.description,
@@ -177,6 +218,9 @@ async function seedFeatures(projectId, environment, segmentIds) {
         })),
       });
       log(`feature ${spec.name} created`);
+    } else if (feature.description !== spec.description) {
+      feature = await api("PATCH", `/projects/${projectId}/features/${feature.id}/`, { description: spec.description });
+      log(`feature ${spec.name} description updated`);
     }
     features[spec.name] = feature;
     await seedOverrides(spec, feature, environment, segmentIds);
@@ -265,27 +309,6 @@ async function readPreviousOutput() {
   try { return JSON.parse(await readFile(OUTPUT, "utf8")); } catch { return {}; }
 }
 
-// Environment webhook: fired by Flagsmith on every feature-state change (flag toggles,
-// values, segment overrides, experiment rollouts). Idempotent; the HMAC secret is
-// generated once and kept in the seed output so Studio can verify signatures.
-async function seedWebhook(envKey, previousSecret) {
-  if (!WEBHOOK_URL) return { secret: previousSecret };
-  const secret = previousSecret || randomBytes(24).toString("hex");
-  const hooks = list(await api("GET", `/environments/${envKey}/webhooks/`));
-  const existing = hooks.find((hook) => hook.url === WEBHOOK_URL);
-  const desired = { url: WEBHOOK_URL, enabled: true, secret };
-  if (!existing) {
-    const created = await api("POST", `/environments/${envKey}/webhooks/`, desired);
-    log(`webhook registered → ${WEBHOOK_URL}`);
-    return { secret, id: created.id };
-  }
-  if (!existing.enabled || existing.secret !== secret) {
-    await api("PUT", `/environments/${envKey}/webhooks/${existing.id}/`, desired);
-    log("webhook updated");
-  }
-  return { secret, id: existing.id };
-}
-
 async function main() {
   await waitForFlagsmith();
   const organisation = await ensure("/organisations/", (o) => o.name === ORG, "/organisations/", { name: ORG });
@@ -297,7 +320,6 @@ async function main() {
   const warehouse = await seedWarehouse(environment.api_key);
   const { metric, experiment } = await seedExperiment(environment.api_key, features.checkout_flow);
   const previous = await readPreviousOutput();
-  const webhook = await seedWebhook(environment.api_key, previous.webhookSecret);
   const output = {
     ...previous,
     organisationId: organisation.id,
@@ -307,7 +329,6 @@ async function main() {
     warehouseConnectionId: warehouse.id,
     metricId: metric.id,
     experimentId: experiment.id,
-    ...(WEBHOOK_URL ? { webhookSecret: webhook.secret, webhookId: webhook.id, webhookUrl: WEBHOOK_URL } : {}),
     seededAt: new Date().toISOString(),
   };
   await mkdir(path.dirname(OUTPUT), { recursive: true });

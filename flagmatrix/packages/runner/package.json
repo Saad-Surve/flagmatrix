@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/flagsmith/fake-admin.d.ts",
+      "default": "./dist/flagsmith/fake-admin.js"
     }
   },
   "scripts": {

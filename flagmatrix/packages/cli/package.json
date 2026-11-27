@@ -1,23 +1,40 @@
 {
-  "name": "@flagmatrix/cli",
+  "name": "flagmatrix",
   "version": "0.1.0",
+  "description": "Test every combination of your Flagsmith flags, segments and experiments in real browsers, without touching experiment data.",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "bin": {
-    "flagmatrix": "./dist/index.js"
+    "flagmatrix": "./dist/flagmatrix.js"
   },
+  "files": [
+    "dist/flagmatrix.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "flagsmith",
+    "feature-flags",
+    "testing",
+    "playwright",
+    "experiments"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/bundle.mjs",
     "prebuild": "npm run build --workspace @flagmatrix/contracts && npm run build --workspace @flagmatrix/runner",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretypecheck": "npm run build --workspace @flagmatrix/contracts && npm run build --workspace @flagmatrix/runner",
-    "test": "npm run build && node --test dist/*.test.js"
+    "test": "npm run build && node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
-    "@flagmatrix/contracts": "0.1.0",
-    "@flagmatrix/runner": "0.1.0"
+    "playwright": "^1.56.0"
   },
   "devDependencies": {
+    "@flagmatrix/contracts": "0.1.0",
+    "@flagmatrix/runner": "0.1.0",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.6.0"

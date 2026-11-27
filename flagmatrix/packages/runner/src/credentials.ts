@@ -56,7 +56,7 @@ export async function adminFetch(admin: Pick<AdminConfig, "token" | "authScheme"
 /** Placeholders and blanks never identify a real Flagsmith environment. */
 export function usableEnvironmentKey(key: string | undefined | null): string | undefined {
   const trimmed = key?.trim();
-  if (!trimmed || /^(REPLACED_BY_SEEDER|REPLACE_ME|CHANGE_ME|YOUR_.*|<.*>)$/i.test(trimmed)) return undefined;
+  if (!trimmed || /^(REPLACE_ME|CHANGE_ME|YOUR_.*|<.*>)$/i.test(trimmed)) return undefined;
   return trimmed;
 }
 
