@@ -17,7 +17,7 @@ export function headline(summary) {
   const bad = summary.failed + summary.errored;
   if (!total) return { text: "Nothing ran", tone: "run" };
   if (!bad) return { text: total === 1 ? "The version passed" : `All ${total} versions passed`, tone: "pass" };
-  return { text: `${bad} of ${total} versions ${bad === 1 ? "has a problem" : "have a problem"}`, tone: "fail" };
+  return { text: total === 1 ? "The version failed" : `${bad} of ${total} versions failed`, tone: "fail" };
 }
 
 /** Safety verdict from a RunReport: what the badge says, in plain words. */
@@ -33,7 +33,7 @@ export function safety(report) {
   if (v.previewIdentitiesStored > 0 || v.experimentEventsDelta > 0) {
     return { tone: "bad", title: `Test data reached Flagsmith: ${plural(v.previewIdentitiesStored, "identity", "identities")}, ${plural(v.experimentEventsDelta, "event")}`, sub: "Flagsmith reports test users or experiment events stored during this run. If real visitors were active during the run, some of these may be theirs." };
   }
-  return { tone: "ok", title: "No test data reached your experiment", sub: "Flagsmith confirms 0 test users and 0 experiment events were stored during this run." };
+  return { tone: "ok", title: "No test data reached your experiment", sub: "Flagsmith confirms it stored no test users or experiment events from this run." };
 }
 
 /** One sentence for a failure, with the step it happened at. */

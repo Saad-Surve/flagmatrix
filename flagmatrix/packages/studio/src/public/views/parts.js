@@ -9,24 +9,27 @@ export function stepper(current) {
     h("li", { class: i < current ? "done" : "", "aria-current": i === current ? "step" : null }, label)));
 }
 
+export function flowLine(summary) {
+  if (!summary) return null;
+  return h("p.flow-line", summary.split(" → ").map((step, index) =>
+    h("span.flow-step", index ? h("span.arrow", { "aria-hidden": "true" }, "→") : null, step)));
+}
+
 export function safetyBadge(report) {
   const s = safety(report);
   return h(`div.safety.${s.tone}`, { role: "status" }, icon(s.tone === "ok" ? "shield" : "alert", 18), h("div.t", s.title), h("div.s", s.sub));
 }
 
 /** Absolutely positioned outline for the element that covers the target (needs failure.box + viewport). */
-export function highlight(failure, viewport, withLabel) {
+export function highlight(failure, viewport) {
   const b = failure?.box;
   if (!b || !viewport || ![b.x, b.y, b.width, b.height].every(Number.isFinite) || b.width <= 0 || b.height <= 0) return [];
   const pct = (v, total) => `${Math.min(100, Math.max(0, (v / total) * 100))}%`;
-  const style = { left: pct(b.x, viewport.width), top: pct(b.y, viewport.height), width: pct(b.width, viewport.width), height: pct(b.height, viewport.height) };
-  const out = [h("div.hl", { style, "data-testid": "failure-box" })];
-  const name = failure.interceptedBy;
-  if (withLabel && name) out.push(h("div.hl-label", { style: { left: style.left, top: style.top } }, name));
-  return out;
+  const style = { left: pct(b.x, viewport.width), top: pct(b.y, viewport.height), right: pct(viewport.width - b.x - b.width, viewport.width), bottom: pct(viewport.height - b.y - b.height, viewport.height) };
+  return [h("div.hl", { style, "data-testid": "failure-box", "aria-hidden": "true" })];
 }
 
-const STATUS_TEXT = { queued: "Waiting", running: "Running", passed: "Passed", failed: "Failed", error: "Error" };
+const STATUS_TEXT = { queued: "Waiting", running: "Testing", passed: "Passed", failed: "Failed", error: "Couldn't finish" };
 const tone = (s) => (s === "passed" ? "pass" : s === "failed" || s === "error" ? "fail" : s === "running" ? "run" : "queued");
 
 /**
@@ -39,25 +42,25 @@ export function createTile(tileInfo, slot, onOpen) {
   const state = h("div.state");
   const why = h("div.why");
   const el = h("button.tile", { type: "button", onclick: () => onOpen?.(slot.id), "data-slot": slot.id }, shot, state, h("div.sentence", tileInfo.sentence), why);
-  let lastSrc = null;
+  let lastSrc, lastStatus, lastFailure;
   function update(data) {
     const status = data.status ?? "queued";
+    if (status === lastStatus && data.shot === lastSrc && data.failure === lastFailure) return;
+    lastStatus = status;
+    lastFailure = data.failure;
     el.className = `tile ${tone(status) === "fail" ? "fail" : ""}`;
     el.setAttribute("aria-label", `${tileInfo.sentence}. ${STATUS_TEXT[status] ?? status}${data.failure ? `. ${data.failure.caption}` : ""}. Open details`);
     clear(state);
     state.className = `state ${tone(status)}`;
     state.append(status === "running" ? h("span.spinner") : status === "passed" ? icon("check") : status === "failed" || status === "error" ? icon("cross") : h("span.dot"), STATUS_TEXT[status] ?? status);
     why.textContent = data.failure?.caption ?? "";
-    if (data.shot && data.shot !== lastSrc) {
+    if (!data.shot || data.shot !== lastSrc) {
+      clear(shot).append(data.shot ? h("img", { src: data.shot, alt: "", loading: "lazy" })
+        : h("div.ph", status === "queued" ? "Waiting to start" : status === "running" ? "Waiting for a screenshot" : "No screenshot"));
       lastSrc = data.shot;
-      clear(shot);
-      shot.append(h("img", { src: data.shot, alt: "", loading: "lazy" }));
-    } else if (!data.shot && !lastSrc) {
-      clear(shot);
-      shot.append(h("div.ph", status === "queued" ? "Waiting to start" : status === "running" ? "Starting" : "No screenshot"));
     }
-    for (const n of shot.querySelectorAll(".hl, .hl-label")) n.remove();
-    if (status === "failed") shot.append(...highlight(data.failure, vp, false));
+    shot.querySelector(".hl")?.remove();
+    if (status === "failed" && data.shot) shot.append(...highlight(data.failure, vp));
   }
   update({ status: "queued" });
   return { el, update };
@@ -90,8 +93,7 @@ export function flagsSection(detail) {
       const weights = weightsOf(detail, f.feature, f.variants);
       return h("div.flag-row",
         h("div", h("div.flag-name", f.label || humanize(f.feature), f.experiment ? h("span.chip.exp", "In experiment") : null),
-          f.description ? h("div.muted.small.clamp", f.description) : null,
-          h("div.muted.small.mono", f.feature)),
+          f.description ? h("div.muted.small.clamp", f.description) : null),
         h("div.variants", f.variants.map((v) => {
           const weight = weights.get(String(v.value ?? v.id));
           return h("span.variant", { class: v.control ? "control" : "", title: v.control ? "The normal setting" : null },
@@ -106,7 +108,8 @@ export function orderedSegments(detail) {
   const score = (s) => { const v = Object.values(s.priorityByFeature ?? {}); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : Infinity; };
   return [...segments].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
 }
-const segmentTitle = (s) => s.description?.trim() || cap(humanize(s.name));
+const segmentName = (name) => /[_-]/.test(name) ? humanize(name) : name;
+const segmentTitle = (s) => s.description?.trim() || segmentName(s.name);
 
 export function segmentsSection(detail) {
   const personas = detail.matrixSummary?.personas ?? [];
@@ -124,7 +127,7 @@ export function segmentsSection(detail) {
     sortedPersonas.length ? h("div.lines", sortedPersonas.map((p) => {
       const segs = p.segments.map((n) => byName.get(n)).filter(Boolean);
       return h("div.seg-row.persona",
-        h("div", h("strong", p.description), p.segments.length ? h("div.small.mono.muted", p.segments.join(", ")) : null),
+        h("div", h("strong", p.description), p.segments.length ? h("div.small.muted", p.segments.map(segmentName).join(", ")) : null),
         h("div.muted", segs.length ? segs.map((s) => (s.plainEnglish ? cap(s.plainEnglish) : "No conditions")).join("; ")
           : p.segments.length ? "The segment's rule can't be shown while Flagsmith is unreachable."
           : "Not in any segment, so Flagsmith gives them every flag's normal setting."));
@@ -133,7 +136,7 @@ export function segmentsSection(detail) {
       overlapping.flatMap((s, i) => [i ? h("span.arrow", "\u2192") : null, segmentTitle(s)])) : null,
     untested.length ? h("details.disclosure", { style: { marginTop: "16px" } },
       h("summary", `Other segments in Flagsmith (${untested.length})`),
-      h("div.body", h("div.lines", untested.map((s) => h("div.seg-row.persona", h("div", h("strong", segmentTitle(s)), h("div.small.mono.muted", s.name)),
+      h("div.body", h("div.lines", untested.map((s) => h("div.seg-row.persona", h("div", h("strong", segmentName(s.name)), s.description ? h("div.small.muted", s.description) : null),
         h("div.muted", s.plainEnglish ? cap(s.plainEnglish) : "No conditions")))))) : null);
 }
 
@@ -151,7 +154,7 @@ export function experimentsSection(detail) {
         h("div.muted.small", `Splits visitors between the variants of ${flag?.label ?? humanize(e.feature)}`),
         h("div.split", { role: "img", "aria-label": variants.map((v) => `${v.label} ${v.weight ?? "?"}%`).join(", ") }, variants.map((v) => h("i", { style: { flex: `${v.weight ?? 1} 0 0` } }))),
         h("div.legend", variants.map((v) => h("span", `${v.label} ${v.weight ?? "?"}%`))),
-        e.metrics?.length ? h("div.muted.small", { style: { marginTop: "6px" } }, `Measures ${e.metrics.join(", ")}`) : null);
+        e.metrics?.length ? h("div.muted.small", { style: { marginTop: "6px" } }, `Measures ${e.metrics.map((name) => name.replace(/[_-]+/g, " ")).join(", ")}`) : null);
     })));
 }
 

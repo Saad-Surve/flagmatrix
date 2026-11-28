@@ -64,10 +64,15 @@ test("describePlan covers every slot and reports the reduction", () => {
   assert.equal(d.mainCount + d.extraCount, d.count);
 });
 
-test("flow summary joins step labels with arrows; unlabelled steps are humanised", () => {
-  assert.equal(flowSummary(sampleFlow()), "Add to cart → Checkout → Place order → Order confirmed");
-  const bare = { id: "f", label: "F", steps: [{ action: "goto", path: "/menu" }, { action: "click", target: { testId: "place-order" } }, { action: "fill", target: { testId: "coupon-code" }, text: "SAVE10" }] };
-  assert.equal(flowSummary(bare), "Open /menu → Click Place order → Type \"SAVE10\" into Coupon code");
+test("flow summary includes every step, preserving the author's labels", () => {
+  assert.equal(flowSummary(sampleFlow()), "Open the home page → Add to cart → Checkout → Place order → Order confirmed");
+  assert.equal(flowSummary({ steps: [
+    { action: "goto", path: "/menu" },
+    { action: "click", target: { testId: "open-checkout" }, label: " " },
+    { action: "fill", target: { testId: "coupon_code" }, text: "SAVE10" },
+    { action: "expectVisible", target: { testId: "orderConfirmed" } },
+  ] }), "Open /menu → Open checkout → Coupon code → Order confirmed");
+  assert.equal(describeStep({ action: "click", target: { id: "place-order" } }), "Click Place order");
   assert.equal(describeStep({ action: "expectText", target: { testId: "total" }, text: "$10" }), 'Check Total says "$10"');
 });
 

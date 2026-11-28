@@ -222,14 +222,14 @@ export function buildReport(plan, { flowId = "checkout", runId = plan.runId, fai
     const stepResults = steps.map((action, index) => ({
       index, action, label: ["Open the home page", "Add to cart", "Checkout", "Place order", "Order confirmed"][index],
       status: failed ? (index < 3 ? "passed" : index === 3 ? "failed" : "skipped") : "passed", durationMs: 120,
-      screenshot: `/artifacts/${runId}/${slot.id}/${index}.jpg`,
     }));
+    const failureBox = typeof box === "function" ? box(slot) : box;
     return {
       slotId: slot.id, flowId, status: failed ? "failed" : "passed", startedAt, durationMs: 1800,
-      steps: stepResults, finalScreenshot: `/artifacts/${runId}/${slot.id}/${failed ? 3 : 4}.jpg`,
+      steps: stepResults,
       ...(failed ? { failure: {
         kind: "obstructed", caption: "Loyalty upsell bar covers the Place order button.", stepIndex: 3,
-        selector: '[data-testid="place-order"]', interceptedBy: "Loyalty upsell bar", detail: "locator.click: element intercepts pointer events", ...(box ? { box } : {}),
+        selector: '[data-testid="place-order"]', interceptedBy: "Loyalty upsell bar", detail: "locator.click: element intercepts pointer events", ...(failureBox ? { box: failureBox } : {}),
       } } : {}),
       quarantine: { eventBatchesBlocked: 2, identitiesForcedTransient: 3, writesForwarded: 0 },
     };
@@ -251,7 +251,7 @@ export function buildReport(plan, { flowId = "checkout", runId = plan.runId, fai
 
 export class FakeEngine extends EventEmitter {
   /**
-   * @param {{delayMs?: number, shots?: (slot, index, failed) => Buffer|Promise<Buffer>, artifactsDir?: string, failWhen?: Function, box?: object|null, stepDelayMs?: number}} opts
+   * @param {{delayMs?: number, shots?: (slot, index, failed) => Buffer|Promise<Buffer>, artifactsDir?: string, failWhen?: Function, box?: object|Function|null, stepDelayMs?: number}} opts
    */
   constructor(opts = {}) {
     super();
@@ -282,7 +282,11 @@ export class FakeEngine extends EventEmitter {
         if (this.opts.stepDelayMs) await new Promise((r) => setTimeout(r, this.opts.stepDelayMs));
         for (const step of result.steps) {
           if (step.status === "skipped") continue;
-          await this._shot(runId, result.slotId, step.index, plan.slots.find((s) => s.id === result.slotId), result.status === "failed");
+          const shot = await this._shot(runId, result.slotId, step.index, plan.slots.find((s) => s.id === result.slotId), result.status === "failed");
+          if (shot) {
+            step.screenshot = shot;
+            result.finalScreenshot = shot;
+          }
           this.emit("event", { type: "slot_step", runId, slotId: result.slotId, step });
         }
         if (result.failure) this.emit("event", { type: "slot_failed", runId, slotId: result.slotId, failure: result.failure });
@@ -297,6 +301,7 @@ export class FakeEngine extends EventEmitter {
     const file = path.join(this.opts.artifactsDir, runId, slotId, `${index}.jpg`);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, await this.opts.shots(slot, index, failed));
+    return `/artifacts/${runId}/${slotId}/${index}.jpg`;
   }
 }
 

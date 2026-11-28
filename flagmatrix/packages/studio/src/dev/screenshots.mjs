@@ -83,7 +83,7 @@ for (const size of ["desktop", "mobile"]) {
     await page.getByRole("button", { name: /^Run \d+ versions$/ }).click();
     await page.locator(".tile .state.pass").nth(2).waitFor({ timeout: 15000 });
     await shoot("09-run-in-progress", { full: true });
-    await waitText(page, "a problem");
+    await page.getByRole("heading", { name: /versions? failed/ }).waitFor();
     await sleep(400);
     await shoot("10-run-finished-with-failure", { full: true });
     await page.locator(".tile.fail").first().click();
@@ -101,7 +101,7 @@ for (const size of ["desktop", "mobile"]) {
     await shoot("13-history");
     await page.goto(`${f.url}/#/app/acme-blog`); await waitText(page, "Next: describe what a visitor does");
     await shoot("14-app-needs-flow");
-    await page.goto(`${f.url}/#/app/acme-shop/run/old1`); await waitText(page, "a problem");
+    await page.goto(`${f.url}/#/app/acme-shop/run/old1`); await page.getByRole("heading", { name: /versions? failed/ }).waitFor();
     await shoot("15-saved-run", { full: true });
   });
 }

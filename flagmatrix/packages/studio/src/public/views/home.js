@@ -1,7 +1,7 @@
 // App home: what will be tested, the latest result, and the Run button.
-import { h, clear, icon } from "../dom.js";
+import { h, clear } from "../dom.js";
 import { ago, headline, plural, formatDate } from "../format.js";
-import { failureList, flagsmithTrouble, flagsSection, segmentsSection, experimentsSection, reductionLine, versionList, techDetails } from "./parts.js";
+import { failureList, flagsmithTrouble, flagsSection, segmentsSection, experimentsSection, reductionLine, versionList, techDetails, flowLine } from "./parts.js";
 
 export async function homeView(ctx, { id }) {
   const enc = encodeURIComponent(id);
@@ -25,7 +25,7 @@ export async function homeView(ctx, { id }) {
     h("div.actions", runBtn, detail.matrix && !app.managed ? h("a.btn", { href: `#/app/${enc}/flow` }, "Edit flow") : null));
 
   const out = h("div", head);
-  const stack = h("div", { style: { display: "grid", gap: "36px", marginTop: "28px" } });
+  const stack = h("div.home-stack");
   out.append(stack);
 
   if (detail.catalogError) {
@@ -55,12 +55,12 @@ export async function homeView(ctx, { id }) {
         h("a.btn", { href: `#/app/${enc}/run/${encodeURIComponent(latest.runId)}` }, "See the versions"),
         h("a.btn.quiet", { href: `#/app/${enc}/history` }, "History"))));
   } else {
-    stack.append(h("div.banner.info", h("strong", "Nothing has run yet"), "Press the button above to try every version of your flow."));
+    stack.append(h("div.banner.info", h("strong", "No runs yet"), "Run the versions to see what works and what needs attention."));
   }
 
   if (detail.flows.length) {
     stack.append(h("section.section", h("h2", "Flow"),
-      h("div.lines", detail.flows.map((f) => h("div", h("div.flag-name", f.label), h("div.flow-line", { style: { marginTop: "4px" } }, f.summary), f.description ? h("div.muted.small", f.description) : null)))));
+      h("div.lines", detail.flows.map((f) => h("div", h("div.flag-name", f.label), flowLine(f.summary), f.description ? h("div.muted.small", f.description) : null)))));
   }
   if (plan) stack.append(h("section.section", h("h2", "Versions"), h("p.lede", reductionLine(plan)), h("details.disclosure", h("summary", "See every version in words"), h("div.body", versionList(plan)))));
   for (const s of [flagsSection(detail), segmentsSection(detail), experimentsSection(detail)]) if (s) stack.append(s);
