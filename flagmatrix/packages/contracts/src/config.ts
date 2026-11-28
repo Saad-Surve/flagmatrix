@@ -1,5 +1,5 @@
 /**
- * flagmatrix.yml — deployment configuration (see docs/design/product-v2.md §3).
+ * flagmatrix.yml — deployment configuration (see docs/configuration.md).
  * This is the *file* shape; `loadConfig()` in @flagmatrix/runner merges it with
  * environment variables and resolves paths/secrets into a `ResolvedConfig`.
  */

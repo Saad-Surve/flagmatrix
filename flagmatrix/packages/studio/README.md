@@ -17,11 +17,11 @@ badge ("No test data reached your experiment"). Slot ids, traits and JSON sit be
 - `src/core.js` the only module that imports `@flagmatrix/runner` / `@flagmatrix/contracts`.
 - `src/store.js` `$FLAGMATRIX_DATA_DIR/apps.json`, `matrices/<id>.json`, `secrets.json`.
 - `src/public/` the UI (`describe.js` is shared by server and browser: plain-English tile sentences and flow summaries).
-- `src/dev/` fakes, fixture server and screenshot script (dev only).
+- `src/dev/` fakes and fixture server (dev only).
 
 ## Data and configuration
 
-Config comes from the runner's `loadConfig()` (`flagmatrix.yml` + environment, see `docs/design/product-v2.md` section 3).
+Config comes from the runner's `loadConfig()` (`flagmatrix.yml` + environment, see `docs/configuration.md`).
 Apps in `flagmatrix.yml` are read-only in the UI; apps created in the Studio live in `$FLAGMATRIX_DATA_DIR/apps.json`.
 Run history is `RunHistory($DATA_DIR/runs)`, screenshots are served from `$DATA_DIR/artifacts` at `/artifacts/...`.
 `FLAGMATRIX_STUDIO_TOKEN` protects the UI, API and socket (Basic auth with any user and the token as password, or
@@ -53,16 +53,13 @@ All JSON; errors are `{ "error": "<code>", "message": "<plain English>" }`.
 `npm test --workspace @flagmatrix/studio` (or `node --test packages/studio/src/*.test.js`). They use a fake Flagsmith
 admin server and a fake engine, and need neither a built runner nor a browser.
 
-## Dev fixture and screenshots
+## Dev fixture
 
 ```
 node packages/studio/src/dev/fixture-server.mjs --scenario app --port 4010
-node packages/studio/src/dev/screenshots.mjs [desktop|mobile]
 ```
 
 Scenarios: `app` (default), `fresh` (no token), `unreachable`, `unauthorized`, `connected` (no apps yet).
-`screenshots.mjs` writes PNGs at 1440x900 and 390x844 to `screenshots/` using Chromium from
-`FLAGMATRIX_CHROMIUM_PATH` (default `/opt/pw-browsers/chromium`).
 
 ## Failure highlight
 

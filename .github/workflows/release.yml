@@ -3,7 +3,7 @@ name: Release
 # On every merge to main: run CI, then publish the Docker image, publish the CLI to npm
 # (only when its version is new), and redeploy the public demo on AWS.
 #
-# One-time setup (see docs/RELEASING.md):
+# One-time setup (see .github/RELEASING.md):
 #   repo variables: DOCKERHUB_USERNAME, AWS_DEPLOY_ROLE_ARN, AWS_REGION, DEPLOY_BUCKET,
 #                   DEPLOY_INSTANCE_ID, DEMO_URL
 #   repo secret:    DOCKERHUB_TOKEN (Docker Hub access token, Read & Write)

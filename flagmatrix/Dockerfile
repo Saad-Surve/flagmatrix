@@ -44,7 +44,7 @@ COPY packages/cli packages/cli
 COPY examples examples
 RUN npm run build --workspace @flagmatrix/contracts --workspace @flagmatrix/runner --workspace flagmatrix \
  && npm prune --omit=dev --ignore-scripts \
- && rm -rf packages/*/src/**/*.test.* packages/studio/screenshots
+ && rm -rf packages/*/src/**/*.test.*
 
 # ---- Browsers ------------------------------------------------------------------------------
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble AS browsers

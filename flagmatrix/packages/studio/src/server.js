@@ -1,6 +1,6 @@
 /**
  * The FlagMatrix server: Studio UI + HTTP API + live WebSocket, with the runner engine embedded.
- * See docs/design/product-v2.md section 5 for the API. Everything that needs the runner library
+ * See packages/studio/README.md (Endpoints) for the API. Everything that needs the runner library
  * goes through the injected `lib` (src/core.js), so tests run against fakes.
  */
 import { createServer } from "node:http";

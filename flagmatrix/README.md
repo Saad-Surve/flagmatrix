@@ -82,4 +82,4 @@ Open <http://localhost:4000>. The Studio checks the Flagsmith connection, lets y
 | [Cloud and mobile browsers](docs/cloud-browsers.md) | Run tiles on a remote Playwright server |
 | [Security](docs/security.md) | Token scope, exposure, limitations |
 
-For a complete working example (Flagsmith, apps, matrices and CI wired together), see [`../demo/`](../demo/).
+CI workflow example: [`examples/github-actions.yml`](examples/github-actions.yml). For a complete working example (Flagsmith, apps, matrices and CI wired together), see [`../demo/`](../demo/).

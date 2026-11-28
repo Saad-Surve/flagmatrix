@@ -238,7 +238,7 @@ The FlagMatrix server (Studio UI, REST API, WebSocket and runner in one process 
 
 Per app, `url` is the app as the **runner's browsers** reach it and `publicUrl` is the "open app" link for humans. The server sets `matrix.app.baseUrl` and `matrix.flagsmith.environmentKey` from the app before handing the matrix to the runner. A Flagsmith webhook (`POST /api/flagsmith-webhook`, HMAC-signed) re-runs the app whose environment matches the payload.
 
-Main endpoints: `GET /health`, `GET /api/setup`, `GET|POST /api/apps`, `GET|PUT|DELETE /api/apps/:id`, `POST /api/apps/:id/matrix/generate`, `PUT /api/apps/:id/matrix`, `POST|GET /api/apps/:id/runs`, `GET /api/apps/:id/runs/:runId`, `POST /api/run` (`{ "app": "<id>", "flowId"?: "<id>" }`, returns `{ report }`; `409 busy` while another run is in progress), `GET /api/state`, WebSocket `/ws`. The full list and configuration (`flagmatrix.yml`, environment variables, data layout) are in [`docs/configuration.md`](../../docs/configuration.md); the design is in [`docs/design/product-v2.md`](../../docs/design/product-v2.md).
+Main endpoints: `GET /health`, `GET /api/setup`, `GET|POST /api/apps`, `GET|PUT|DELETE /api/apps/:id`, `POST /api/apps/:id/matrix/generate`, `PUT /api/apps/:id/matrix`, `POST|GET /api/apps/:id/runs`, `GET /api/apps/:id/runs/:runId`, `POST /api/run` (`{ "app": "<id>", "flowId"?: "<id>" }`, returns `{ report }`; `409 busy` while another run is in progress), `GET /api/state`, WebSocket `/ws`. The full list and configuration (`flagmatrix.yml`, environment variables, data layout) are in [`docs/configuration.md`](../../docs/configuration.md).
 
 ---
 

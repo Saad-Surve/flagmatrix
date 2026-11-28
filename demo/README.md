@@ -151,20 +151,17 @@ The phone tile is a 390x844 touch viewport in the local Chromium. To run tiles o
 `flagmatrix` service. The remote browser must be able to reach `crave-web` and the shim (cloud
 providers need their tunnel). See [`../flagmatrix/docs/cloud-browsers.md`](../flagmatrix/docs/cloud-browsers.md).
 
-To use a hand-written matrix instead of one generated from Flagsmith, uncomment the `matrix:` line
-in `flagmatrix.yml`; the fallback lives in [`matrices/crave.matrix.json`](matrices/crave.matrix.json).
-
 ## Layout
 
 ```
 demo/
   docker-compose.yml     Flagsmith + seed + Crave + the founder-style flagmatrix service
-  flagmatrix.yml         the only FlagMatrix configuration: app, flags to force, checkout flow
-  matrices/              hand-written fallback matrix
+  flagmatrix.yml         the only FlagMatrix configuration: app, generation, checkout flow
   seeder/                seed.mjs (Flagsmith org/project/segments/flags/experiment), admin_token.py
   crave-web/             Node 22 SSR storefront + checkout UI (public/ holds CSS and browser JS)
   crave-pricing/         Java 21 pricing service (Maven wrapper, JUnit 5 tests)
-  docs/screenshots/      UI screenshots
+  deploy/aws/            AWS deploy script and compose override used by the release workflow
+  DEMO_SCRIPT.md         video walkthrough script
 ```
 
 Removed from the previous demo: the Caddy/TLS profile (the compose file is simpler without it) and
