@@ -136,6 +136,6 @@ The container runs as uid 1001. A bind mount must be writable by that user; a na
 | `4000` | FlagMatrix server (Studio, API, runner) | `GET /health` returns `{"ok":true,"shim":{"url":...,"ok":true}}`; never needs the Studio token |
 | `4001` | Safe Shim | `GET /__flagmatrix/health` returns `{"ok":true}`; also `/__flagmatrix/plan` and `/__flagmatrix/stats` |
 
-The image has a built-in `HEALTHCHECK` on both. `docker run flagmatrix/flagmatrix` (or `server`) starts both processes and exits if either stops; `shim` starts only the shim; any other arguments run the CLI (`docker run flagmatrix/flagmatrix check --help`).
+The image has a built-in `HEALTHCHECK` on both. `docker run saadsurve1702/flagmatrix` (or `server`) starts both processes and exits if either stops; `shim` starts only the shim; any other arguments run the CLI (`docker run saadsurve1702/flagmatrix check --help`).
 
 Server API used by the CLI and CI: `POST /api/run` with `{"app":"<id>","flowId":"<id>"}` returns `{"report": ...}`, and answers `409 busy` when a run is already in progress. `GET /api/state` says whether a run is active. Other endpoints (`/api/setup`, `/api/apps...`) back the Studio and are listed in [`CONTRACTS.md`](../packages/contracts/CONTRACTS.md).

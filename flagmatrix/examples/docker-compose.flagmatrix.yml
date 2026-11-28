@@ -2,7 +2,7 @@
 # Then open http://localhost:4000.
 services:
   flagmatrix:
-    image: flagmatrix/flagmatrix:latest        # or: build: ./flagmatrix  (directory with the Dockerfile)
+    image: saadsurve1702/flagmatrix:latest        # published for amd64 + arm64; or: build: ./flagmatrix
     environment:
       # Flagsmith API as reachable from this container. The shim forwards here,
       # and the admin API is derived from it unless FLAGSMITH_ADMIN_API_URL is set.

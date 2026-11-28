@@ -46,7 +46,7 @@ Add this to your existing `docker-compose.yml` (a commented copy is in [`example
 ```yaml
 services:
   flagmatrix:
-    image: flagmatrix/flagmatrix:latest        # or: build: ./flagmatrix
+    image: saadsurve1702/flagmatrix:latest        # or: build: ./flagmatrix
     environment:
       FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
       FLAGSMITH_ADMIN_TOKEN_FILE: /run/secrets/flagsmith_admin_token
@@ -63,7 +63,7 @@ volumes:
   flagmatrix-data:
 ```
 
-`image: flagmatrix/flagmatrix:latest` assumes the image is published. Until then, build it from this repository with `build: ./flagmatrix` (the directory containing the `Dockerfile`).
+`image: saadsurve1702/flagmatrix:latest` is published on Docker Hub for linux/amd64 and linux/arm64. To build from source instead, use `build: ./flagmatrix` (the directory containing the `Dockerfile`).
 
 `FLAGSMITH_BROWSER_API_URL` must be the Flagsmith URL exactly as your app's browser code uses it (see [browser apps](browser-apps.md)). `FLAGSMITH_ADMIN_TOKEN_FILE` is read as the whole file, trimmed, or as `NAME=value` lines (the first name ending in `TOKEN`).
 

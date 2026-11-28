@@ -195,6 +195,6 @@ Only the service that calls Flagsmith needs the identity, but it must receive th
 Optional. Requests without a slot are forwarded unchanged, so production behaviour is the same, but you add one network hop and one more process on the request path. Recommended options:
 
 - Point only staging or preview deployments at the shim.
-- Or run the shim as a pass-through sidecar next to production (`docker run flagmatrix/flagmatrix shim`) and keep it highly available like any proxy.
+- Or run the shim as a pass-through sidecar next to production (`docker run saadsurve1702/flagmatrix shim`) and keep it highly available like any proxy.
 
 If the shim is down, SDK calls to it fail. A server-side SDK with a default-flag fallback keeps working with defaults; plan for that.

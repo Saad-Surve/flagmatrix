@@ -2,7 +2,7 @@
 # FlagMatrix all-in-one entrypoint.
 #   (no args) | server  -> Safe Shim (Java, :4001) + FlagMatrix server (Studio + runner, :4000)
 #   shim                -> only the Safe Shim
-#   anything else       -> the flagmatrix CLI, e.g. `docker run flagmatrix/flagmatrix check --server ...`
+#   anything else       -> the flagmatrix CLI, e.g. `docker run saadsurve1702/flagmatrix check --server ...`
 set -euo pipefail
 
 SHIM_JAR=/opt/flagmatrix-shim/flagmatrix-shim.jar

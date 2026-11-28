@@ -67,7 +67,7 @@ npx flagmatrix check --config flagmatrix.yml --app shop
 
 ## Configuration
 
-Precedence: **flag > environment variable > `flagmatrix.yml` > default.** The file is looked up at `--config`, `$FLAGMATRIX_CONFIG`, `/config/flagmatrix.yml`, then `./flagmatrix.yml`; it is optional. `${VAR}` and `${VAR:-default}` are replaced in string values. Invalid files fail with every problem listed, e.g. `flagmatrix.yml: apps[0].url: must be a URL (got "shop:3000")`. See [`examples/flagmatrix.yml`](https://github.com/flagmatrix/flagmatrix/blob/main/flagmatrix/examples/flagmatrix.yml).
+Precedence: **flag > environment variable > `flagmatrix.yml` > default.** The file is looked up at `--config`, `$FLAGMATRIX_CONFIG`, `/config/flagmatrix.yml`, then `./flagmatrix.yml`; it is optional. `${VAR}` and `${VAR:-default}` are replaced in string values. Invalid files fail with every problem listed, e.g. `flagmatrix.yml: apps[0].url: must be a URL (got "shop:3000")`. See [`examples/flagmatrix.yml`](https://github.com/saadsurve1702/flagmatrix/blob/main/flagmatrix/examples/flagmatrix.yml).
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |

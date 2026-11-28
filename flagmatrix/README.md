@@ -27,7 +27,7 @@ When you run flags and experiments, you do not ship one app. You ship every comb
 ```yaml
 services:
   flagmatrix:
-    image: flagmatrix/flagmatrix:latest        # or: build: ./flagmatrix
+    image: saadsurve1702/flagmatrix:latest        # or: build: ./flagmatrix
     environment:
       FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
       FLAGSMITH_ADMIN_TOKEN_FILE: /run/secrets/flagsmith_admin_token

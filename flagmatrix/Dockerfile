@@ -1,8 +1,8 @@
 # FlagMatrix all-in-one image: Safe Shim (Java, :4001) + FlagMatrix server (Studio + runner, :4000) + CLI.
 #
-#   docker build -t flagmatrix/flagmatrix flagmatrix/
+#   docker build -t saadsurve1702/flagmatrix flagmatrix/
 #   docker run -p 4000:4000 -p 4001:4001 -e FLAGSMITH_API_URL=http://flagsmith:8000/api/v1 \
-#     -e FLAGSMITH_ADMIN_TOKEN=... -v flagmatrix-data:/data flagmatrix/flagmatrix
+#     -e FLAGSMITH_ADMIN_TOKEN=... -v flagmatrix-data:/data saadsurve1702/flagmatrix
 #
 # Chromium comes from the official Playwright image (same version as the npm `playwright`
 # dependency), copied into a slim Node base so the image doesn't carry Firefox and WebKit.

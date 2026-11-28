@@ -9,7 +9,7 @@ A founder already runs self-hosted Flagsmith with docker compose. They add **one
 
 ```yaml
   flagmatrix:
-    image: flagmatrix/flagmatrix:latest        # or: build: ./path/to/flagmatrix
+    image: saadsurve1702/flagmatrix:latest        # or: build: ./path/to/flagmatrix
     environment:
       FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
       FLAGSMITH_ADMIN_TOKEN_FILE: /run/secrets/flagsmith_admin_token   # or FLAGSMITH_ADMIN_TOKEN
@@ -179,7 +179,7 @@ annotated screenshot (covering element outlined), the sentence, the step that fa
 experiment consequence. 4) Run history. Safety badge copy: **"No test data reached your
 experiment"** + "Flagsmith confirms 0 test users and 0 experiment events were stored during this run."
 
-## 7. CLI (`flagmatrix` on npm, not published)
+## 7. CLI (`flagmatrix` on npm)
 
 `flagmatrix init | plan | check | doctor` with `--help` per command and `--json`.
 `check` modes: `--server <studio url> --app <id>` (CI against a running FlagMatrix container) or

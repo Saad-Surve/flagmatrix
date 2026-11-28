@@ -81,7 +81,7 @@ Key points:
           FLAGSMITH_ADMIN_TOKEN: ${{ secrets.FLAGSMITH_ADMIN_TOKEN }}
 ```
 
-The `flagmatrix` npm package is not published yet; until it is, run the CLI from this repository (`npm ci && npx flagmatrix ...`) or use the container.
+The CLI is published on npm as [`flagmatrix`](https://www.npmjs.com/package/flagmatrix): `npx flagmatrix@latest check ...` needs no install. The container works too.
 
 ## Notes
 
