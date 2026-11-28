@@ -8,6 +8,7 @@ const isBad = (s) => s === "failed" || s === "error";
 const STATUS_TEXT = { queued: "Waiting", running: "Testing", passed: "Passed", failed: "Failed", error: "Couldn't finish" };
 const toneOf = (s) => (s === "passed" ? "pass" : isBad(s) ? "fail" : s === "running" ? "run" : "queued");
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+const lowerFirst = (t) => (t && t[1] && t[1] === t[1].toLowerCase() ? t[0].toLowerCase() + t.slice(1) : t);
 
 function statusGlyph(status) {
   if (status === "running") return h("span.spinner");
@@ -128,7 +129,7 @@ export async function runView(ctx, { id, runId }) {
       headerHost.append(h("div.run-header",
         h("div.run-title-row",
           h("div.run-title-group", h("h1", flowTitle), countsEl),
-          h("div.actions", h("a.btn.quiet.sm", { href: `#/app/${enc}/history` }, "History"))),
+          h("div.actions", h("a.btn.sm", { href: `#/app/${enc}/history` }, "History"))),
         progressEl,
         flowLine(flow?.summary)));
       return;
@@ -150,7 +151,7 @@ export async function runView(ctx, { id, runId }) {
             h(`span.tabular${failed ? ".count-fail" : ""}`, `${failed} failed`),
             m.report.startedAt ? [h("span.count-sep", "·"), h("time.muted", { datetime: m.report.startedAt, title: formatDate(m.report.startedAt) }, ago(m.report.startedAt))] : null)),
         h("div.actions",
-          h("a.btn.quiet.sm", { href: `#/app/${enc}/history` }, "History"),
+          h("a.btn.sm", { href: `#/app/${enc}/history` }, "History"),
           runAgain)),
       flowLine(flow?.summary)));
 
@@ -198,32 +199,36 @@ export async function runView(ctx, { id, runId }) {
   function createMatrixCell(slot, otherFlags, { rowIdx, colIdx, compact = false } = {}) {
     const vp = slot.viewport ?? { width: 1280, height: 800 };
     const info = sentenceFor(slot);
-    const shot = h("div.shot", { style: { aspectRatio: `${vp.width} / ${vp.height}` } });
+    const shot = h(`div.shot${vp.isMobile ? ".is-phone" : ""}`, { style: { aspectRatio: `${vp.width} / ${vp.height}` } });
     const stateEl = h("div.m-cell-state");
     const whyEl = h("div.m-cell-why");
     const secondaryText = otherFlags.length
       ? otherFlags.map((d) => {
         const val = d.values.find((v) => v.id === slot.picks?.[d.id]);
-        return val ? friendlyLabel(val.label, val.value ?? val.id) : "";
+        if (!val) return "";
+        const key = d.feature || d.id;
+        return `${key}: ${lowerFirst(friendlyLabel(val.label, val.value ?? val.id))}`;
       }).filter(Boolean).join(" · ")
       : "";
 
-    let el;
-    if (compact) {
-      const meta = h("div.also-meta",
+    const vpLabel = vp.isMobile ? `Phone ${vp.width}×${vp.height}` : `${vp.label ?? "Viewport"} ${vp.width}×${vp.height}`;
+    const foot = compact
+      ? h("div.m-cell-foot",
         stateEl,
-        h("div.also-title", `${info.who} · ${info.what || slot.label}`),
-        h("div.also-sub", vp.label ? `${vp.label} ${vp.width}×${vp.height}` : `${vp.width}×${vp.height}`),
-        whyEl);
-      el = h("button.also-card", { type: "button", "data-slot": slot.id, onclick: () => openDrawer(slot.id) }, shot, meta);
-    } else {
-      const foot = h("div.m-cell-foot", stateEl, secondaryText ? h("span.m-cell-dim", { title: secondaryText }, secondaryText) : null);
-      el = h("button.m-cell", {
-        type: "button", "data-slot": slot.id,
-        ...(rowIdx !== undefined ? { "data-row": rowIdx, "data-col": colIdx } : {}),
-        onclick: () => openDrawer(slot.id),
-      }, shot, foot, whyEl);
-    }
+        h("span.m-cell-dim", vpLabel),
+        info.who ? h("span.m-cell-extra-who", info.who) : null,
+        secondaryText ? h("span.m-cell-dim", { title: secondaryText }, secondaryText) : null)
+      : h("div.m-cell-foot",
+        stateEl,
+        secondaryText ? h("span.m-cell-dim", { title: secondaryText }, secondaryText) : null);
+
+    const el = h("button", {
+      type: "button",
+      class: compact ? "m-cell m-cell-extra" : "m-cell",
+      "data-slot": slot.id,
+      ...(rowIdx !== undefined ? { "data-row": rowIdx, "data-col": colIdx } : {}),
+      onclick: () => openDrawer(slot.id),
+    }, shot, foot, whyEl);
 
     let lastSrc, lastStatus, lastFailure;
     function update(data) {
@@ -232,7 +237,7 @@ export async function runView(ctx, { id, runId }) {
       lastStatus = status;
       lastFailure = data.failure;
       const fail = isBad(status);
-      el.className = compact ? `also-card${fail ? " is-fail" : ""}` : `m-cell${fail ? " is-fail" : ""}`;
+      el.className = `${compact ? "m-cell m-cell-extra" : "m-cell"}${fail ? " is-fail" : ""}`;
       el.setAttribute("aria-label", `${info.sentence}. ${STATUS_TEXT[status] ?? status}${data.failure ? `. ${data.failure.caption}` : ""}. Inspect details`);
       clear(stateEl);
       stateEl.className = `m-cell-state ${toneOf(status)}`;
@@ -405,7 +410,7 @@ export async function runView(ctx, { id, runId }) {
       : info.sentence;
     const extraContext = [
       info.flags?.filter((x) => x.feature !== primaryFlag?.feature).map((x) => `${x.flag}: ${x.variant}`).join(" · "),
-      `${vp.label ?? "Viewport"} ${vp.width}×${vp.height}`,
+      `${vp.isMobile ? "Phone" : (vp.label ?? "Viewport")} ${vp.width}×${vp.height}`,
     ].filter(Boolean).join(" · ");
 
     const close = h("button.btn.sm", { type: "button", autofocus: true, onclick: () => drawer.close(), "aria-label": "Close inspector" }, icon("close", 14), "Close");
