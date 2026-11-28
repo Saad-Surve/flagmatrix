@@ -95,7 +95,8 @@ jobs:
       - run: npm install -g npm@latest   # Trusted Publishing needs npm >= 11.5.1
       - run: npm ci
       - run: npm run build --workspace flagmatrix
-      - run: npm publish --provenance --access public
+      # npm only accepts provenance from public repositories; add it automatically once the repo is public.
+      - run: npm publish --access public ${{ github.event.repository.private && '--no-provenance' || '--provenance' }}
         working-directory: flagmatrix/packages/cli
       - name: Verify
         run: |
