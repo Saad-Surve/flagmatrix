@@ -17,6 +17,8 @@ By default the runner launches the Chromium inside the image. To use a remote br
 
 (`runner.browserWsEndpoint` in `flagmatrix.yml` is the file equivalent.)
 
+The runner connects with `chromium.connect(url, { headers, timeout: 30000 })`. If the connection fails, the error says which endpoint (credentials and query string removed) and what to check.
+
 ### Local test
 
 ```sh
@@ -25,6 +27,16 @@ FLAGMATRIX_BROWSER_WS_ENDPOINT=ws://localhost:3333/ npx flagmatrix check ...
 ```
 
 The Playwright server and the FlagMatrix runner must use compatible Playwright versions. The image pins `1.65.1`; run the server with the same version (`npx playwright@1.65.1 run-server --port 3333`).
+
+The repository verifies this path with an integration test that starts `playwright run-server` itself, runs a matrix through `chromium.connect` with extra headers, and checks that a bad endpoint fails with an actionable message that does not leak the query string:
+
+```sh
+cd flagmatrix
+npm run build
+FLAGMATRIX_IT=1 npm test --workspace @flagmatrix/runner
+```
+
+The remote-browser tests (`engine runs a matrix through a remote Playwright browser server (chromium.connect)` and `a bad remote endpoint fails with an actionable message`) passed with `playwright@1.65.1`. The test needs Chromium for that Playwright version (`npx playwright install chromium`); if `run-server` cannot start it skips and says why. Tests that launch a local Chromium also need it, or `FLAGMATRIX_CHROMIUM_PATH`.
 
 In compose, run the server as its own service and set `FLAGMATRIX_BROWSER_WS_ENDPOINT: ws://playwright:3000/` on FlagMatrix.
 

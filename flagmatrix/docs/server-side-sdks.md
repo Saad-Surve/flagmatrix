@@ -14,19 +14,43 @@ Each version FlagMatrix opens carries a slot cookie, `fm_slot=slot_3`. Your serv
 
 The shim passes requests without a slot straight through to Flagsmith, so normal users are unaffected.
 
+## Is my integration wired?
+
+Send one request with a slot nobody registered. The shim must refuse it:
+
+```sh
+curl -si -X POST http://localhost:4001/api/v1/identities/ \
+  -H "X-Environment-Key: $FLAGSMITH_ENVIRONMENT_KEY" -H 'Content-Type: application/json' \
+  -d '{"identifier":"fm:slot_999:u1","traits":[]}'
+# HTTP/1.1 409 Conflict
+# {"error":"unknown_slot","message":"Register a plan containing this slot before making preview requests."}
+```
+
+Then do the same through your SDK, with the identity `fm:slot_999:u1` (or a request carrying the cookie `fm_slot=slot_999`):
+
+- **409 or an SDK error:** the SDK talks to the shim and the identity is built correctly. A plain identity such as `u1` returns flags as usual.
+- **Flags come back for `fm:slot_999:u1`:** the SDK is not going through the shim (check the API URL, and that nothing sits in between).
+- **Defaults come back, no error:** you configured a default flag handler. Most SDKs then swallow the 409 and return defaults. Test with the handler disabled, or look at `GET /__flagmatrix/stats` on the shim.
+
+Only `fm:slot_<number>:<user>` identities are treated as preview identities. Any other identifier starting with `fm:` is refused with 409 too.
+
+Snippets below were run against the shim of the working example in [`../../demo/`](../../demo/) with the plain identity (flags returned) and with `fm:slot_999:u1` (refused with 409).
+
 ## Node (`flagsmith-nodejs`)
 
-```ts
-import Flagsmith from "flagsmith-nodejs";
+Verified against `flagsmith-nodejs@8.1.2`. The package exports `Flagsmith` by name (there is no default export).
+
+```js
+import { Flagsmith } from "flagsmith-nodejs";
 
 const flagsmith = new Flagsmith({
-  environmentKey: process.env.FLAGSMITH_ENVIRONMENT_KEY!,
+  environmentKey: process.env.FLAGSMITH_ENVIRONMENT_KEY,
   apiUrl: process.env.FLAGSMITH_API_URL ?? "http://flagmatrix:4001/api/v1/",
   // enableLocalEvaluation must stay off (the default)
 });
 
-export function identityFor(cookieHeader: string | undefined, userId: string): string {
-  const slot = /(?:^|;\s*)fm_slot=([a-z0-9_-]+)/i.exec(cookieHeader ?? "")?.[1];
+export function identityFor(cookieHeader, userId) {
+  const slot = /(?:^|;\s*)fm_slot=(slot_\d+)/.exec(cookieHeader ?? "")?.[1];
   return slot ? `fm:${slot}:${userId}` : userId;
 }
 
@@ -39,7 +63,11 @@ app.get("/checkout", async (req, res) => {
 });
 ```
 
+Wiring test: `getIdentityFlags("fm:slot_999:u1")` rejects with `getIdentityFlags failed and no default flag handler was provided`.
+
 ## Python (`flagsmith`)
+
+Verified against `flagsmith==6.7.0`.
 
 ```python
 import os, re
@@ -51,7 +79,7 @@ flagsmith = Flagsmith(
     # enable_local_evaluation must stay False (the default)
 )
 
-_SLOT = re.compile(r"(?:^|;\s*)fm_slot=([A-Za-z0-9_-]+)")
+_SLOT = re.compile(r"(?:^|;\s*)fm_slot=(slot_\d+)")
 
 def identity_for(cookie_header: str | None, user_id: str) -> str:
     m = _SLOT.search(cookie_header or "")
@@ -67,7 +95,11 @@ def checkout():
     return render_template("checkout.html", variant=flags.get_feature_value("checkout_flow"))
 ```
 
+Wiring test: `get_identity_flags("fm:slot_999:u1")` raises `FlagsmithAPIError: Unable to get valid response from Flagsmith API.`
+
 ## Go (`github.com/Flagsmith/flagsmith-go-client/v4`)
+
+Verified against `github.com/Flagsmith/flagsmith-go-client/v4 v4.4.0` (`go get github.com/Flagsmith/flagsmith-go-client/v4`).
 
 ```go
 package flags
@@ -87,7 +119,7 @@ var client = flagsmith.NewClient(
 	// do not use WithLocalEvaluation
 )
 
-var slotRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var slotRe = regexp.MustCompile(`^slot_\d+$`)
 
 func IdentityFor(r *http.Request, userID string) string {
 	if c, err := r.Cookie("fm_slot"); err == nil && slotRe.MatchString(c.Value) {
@@ -111,25 +143,29 @@ func CheckoutVariant(r *http.Request, userID string) (string, error) {
 }
 ```
 
-Uncertain: the Go client's API has changed between major versions. The names above (`NewClient`, `WithBaseURL`, `GetIdentityFlags(ctx, identifier, traits)`, `Trait{TraitKey, TraitValue}`) follow the v4 documentation as written when these docs were drafted and were not compiled here. Check the signatures against the version you install; the three rules are what matter.
+Wiring test: `GetIdentityFlags(ctx, "fm:slot_999:u1", traits)` returns `Failed to fetch flags with error: flagsmith: unexpected response from Flagsmith API: 409 Conflict`.
 
 ## Java (`com.flagsmith:flagsmith-java-client`)
+
+Verified against `flagsmith-java-client` 8.6.0 and 7.4.3.
 
 ```java
 import com.flagsmith.FlagsmithClient;
 import com.flagsmith.config.FlagsmithConfig;
+import com.flagsmith.config.Retry;
 import com.flagsmith.models.Flags;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class FlagService {
-  private static final Pattern SLOT = Pattern.compile("(?:^|;\\s*)fm_slot=([A-Za-z0-9_-]+)");
+  private static final Pattern SLOT = Pattern.compile("(?:^|;\\s*)fm_slot=(slot_\\d+)");
 
   private final FlagsmithClient client = FlagsmithClient.newBuilder()
       .setApiKey(System.getenv("FLAGSMITH_ENVIRONMENT_KEY"))
       .withConfiguration(FlagsmithConfig.newBuilder()
           .baseUri(System.getenv().getOrDefault("FLAGSMITH_API_URL", "http://flagmatrix:4001/api/v1/"))
+          .retries(new Retry(0))   // a 409 will not change on retry
           .build())
       .build();   // do not enable local evaluation
 
@@ -148,7 +184,7 @@ public class FlagService {
 }
 ```
 
-Uncertain: Java builder method names (`setApiKey`, `baseUri`) and the `Map` overload of `getIdentityFlags` vary slightly between client versions. Verify against the version you use.
+Wiring test: `getIdentityFlags("fm:slot_999:u1", ...)` throws `com.flagsmith.exceptions.FlagsmithApiError: Failed to get feature flags.` If you call `setDefaultFlagValueFunction`, the error is swallowed and defaults are returned; see above. The Java client keeps non-daemon threads alive, so a standalone `main` needs `System.exit`.
 
 ## My backend sits behind another service
 

@@ -33,6 +33,7 @@ jobs:
 
       - name: Run FlagMatrix
         # exit 0 = all passed and experiment-safe, 1 = failure or leak, 2 = config error, 3 = infrastructure error
+        # The container runs as uid 1001: reports/ must be writable by it (add `--user root` if not).
         run: |
           docker compose run --rm -v "$PWD/reports:/reports" flagmatrix \
             check --server http://flagmatrix:4000 --app shop --report /reports/report.html

@@ -8,7 +8,7 @@
 | :--- | :--- |
 | `0` | Every version passed and the run is experiment-safe |
 | `1` | A version failed, or Flagsmith reports stored preview identities or experiment events |
-| `2` | Usage or configuration error |
+| `2` | Usage or configuration error: bad flags, invalid `flagmatrix.yml`, unknown app, server rejected the token |
 | `3` | Infrastructure error: Flagsmith, shim, server or browser unreachable |
 
 Treat `1` as "your app or flags have a problem" and `3` as "the pipeline has a problem".
@@ -28,18 +28,34 @@ npx flagmatrix check --matrix matrices/shop.matrix.json --url http://localhost:3
   --shim-url http://localhost:4001 --report flagmatrix-report.html
 ```
 
-Other commands: `flagmatrix init`, `plan`, `doctor`. Run `flagmatrix <command> --help` for the options of your installed version; this page lists the ones the spec defines.
+Server mode with a Studio token: `--token <token>` or `FLAGMATRIX_STUDIO_TOKEN` in the environment.
+
+### `flagmatrix check` options
 
 | Option | Meaning |
 | :--- | :--- |
-| `--server <url>` | Studio/server URL (server mode) |
-| `--app <id>` | App id from `flagmatrix.yml` or the Studio (server mode) |
-| `--flow <id>` | Flow to run; default is the app's first flow |
-| `--matrix <file>`, `--url <url>`, `--shim-url <url>` | Local mode inputs |
-| `--report <file.html>` | Write the single-file HTML report (screenshots inlined) |
-| `--json` | Print the machine-readable report to stdout |
+| `--server <url>` | Studio/server URL (server mode). Needs `--app` |
+| `--token <token>` | Studio token for `--server` (default `FLAGMATRIX_STUDIO_TOKEN`) |
+| `--app <id>` | App id from `flagmatrix.yml` or the Studio (server mode), or from `--config` (local) |
+| `--flow <id>` | Flow to run; default is the matrix's first flow |
+| `--matrix <file>` | Matrix file, local mode (default `matrix.json`) |
+| `--url <url>` | Override where the browsers reach the app |
+| `--shim-url <url>` | Safe Shim URL (default `FLAGMATRIX_SHIM_URL` or `http://localhost:4001`) |
+| `--report <file>` | HTML report path (default `flagmatrix-report.html`; screenshots inlined) |
+| `--json` | Print the result as JSON on stdout and nothing else; the HTML report is still written |
+| `--config <file>` | `flagmatrix.yml` (global option) |
 
-The report is written even when the check fails. In the image the CLI is also at `/usr/local/bin/flagmatrix`; any arguments other than `server` or `shim` go to it.
+Output ends with the pass/fail counts, one `FAIL <version>: <caption>` line per failing tile and either `No test data reached your experiment.` or `TEST DATA LEAKED: ...`.
+
+### Other commands
+
+| Command | Use |
+| :--- | :--- |
+| `flagmatrix init --config flagmatrix.yml --app <id> [--out matrix.json]` | Generate a matrix from Flagsmith (also `--app-url`, `--environment`, `--project`, `--feature`, `--mobile`, `--flows-from`, `--name`) |
+| `flagmatrix plan [--matrix matrix.json]` or `plan --config flagmatrix.yml --app <id>` | List the versions that would run. Runs nothing (`--output <file>`, `--json`) |
+| `flagmatrix doctor [--config ...] [--skip-browser]` | Checklist: config, Flagsmith and token, each app's environment, app URL, shim health, browser. Exit `0`, `2` (config) or `3` |
+
+The report is written even when the check fails (with the error, if no run happened). In the image the CLI is also at `/usr/local/bin/flagmatrix`; any arguments other than `server` or `shim` go to it.
 
 ## GitHub Actions: compose (recommended)
 
@@ -48,7 +64,7 @@ A complete workflow is in [`examples/github-actions.yml`](../examples/github-act
 Key points:
 
 - The Flagsmith admin token has to exist before FlagMatrix starts. Either seed a token in your Flagsmith bootstrap step, or store it as a repository secret and write it to the secrets file.
-- Mount a reports directory: `-v "$PWD/reports:/reports"` so the HTML report survives the container.
+- Mount a reports directory: `-v "$PWD/reports:/reports"` so the HTML report survives the container. The container user is uid 1001, so the directory must be writable by it (or pass `--user root`).
 - Use `if: always()` on the upload so a failing check still publishes its report.
 
 ## GitHub Actions: `npx` on the runner

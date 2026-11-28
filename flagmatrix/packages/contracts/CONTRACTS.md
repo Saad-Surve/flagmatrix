@@ -4,10 +4,10 @@
 
 | Package | Uses the contracts to… |
 | :--- | :--- |
-| `apps/crave` | read the slot cookie on the server and build `fm:<slot>:<user>` identities; follow the test-ID and label conventions |
+| your app | read the slot cookie on the server and build `fm:<slot>:<user>` identities; follow the test-ID and label conventions |
 | `shim/` (Java) | accept a registered `Plan`, map each request to a slot, apply traits + overrides, block events, report `ShimStats` |
 | `packages/runner` | library (`@flagmatrix/runner`): `RunnerEngine` parses `matrix.json`, builds the `Plan`, registers it with the shim, runs flows in a local or remote browser, emits `RunEvent`s, returns a `RunReport`; also `loadConfig`, `FlagsmithAdmin`, `generateMatrix`, `RunHistory` |
-| `packages/studio` | render tiles from `RunEvent`s and `RunReport` |
+| `packages/studio` | the FlagMatrix server: Studio UI and REST API, running the runner in-process; renders tiles from `RunEvent`s and `RunReport` |
 | `packages/cli` | the `flagmatrix` npm package (`init`, `plan`, `check`, `doctor`): runs the engine headless or calls a server, writes the HTML report, exits 0/1/2/3 (`exitCodeFor(report)` decides 0 vs 1) |
 
 Schemas are [zod](https://zod.dev) v4. Every TypeScript type is inferred from its schema, so validation and types can't drift.
@@ -20,7 +20,7 @@ Schemas are [zod](https://zod.dev) v4. Every TypeScript type is inferred from it
 
 A tile is **a persona (real traits) + forced flag values**.
 
-- **Persona → real segments.** The persona's traits go to Flagsmith on a *transient* identity. Flagsmith evaluates segment rules for real, so segment-driven flags such as `loyalty_upsell_bar` come out exactly as they would in production. This is where the demo bug comes from.
+- **Persona → real segments.** The persona's traits go to Flagsmith on a *transient* identity. Flagsmith evaluates segment rules for real, so segment-driven flags such as `loyalty_upsell_bar` come out exactly as they would in production. This is how a bug that only appears for one segment and one variant shows up.
 - **Flag dimensions → forced.** For each flag dimension, the shim overwrites that feature's `enabled`/`value` in Flagsmith's response and strips `metadata.experiment`, so a forced variant never counts as an experiment exposure.
 - **Everything else → untouched.** Features not named in any dimension come straight from Flagsmith.
 
@@ -28,7 +28,7 @@ A tile is **a persona (real traits) + forced flag values**.
 
 ## 2. `matrix.json` (`Matrix`)
 
-Written by the user. Example: [`examples/crave.matrix.json`](examples/crave.matrix.json).
+Written by the user. Examples: [`examples/checkout.matrix.json`](../../examples/checkout.matrix.json), [`examples/billing.matrix.json`](../../examples/billing.matrix.json).
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
@@ -36,7 +36,7 @@ Written by the user. Example: [`examples/crave.matrix.json`](examples/crave.matr
 | `name` | string | Shown in the Studio and report. |
 | `app.baseUrl` | URL | Where the runner's browsers load the app. |
 | `flagsmith.apiUrl` | URL | The Flagsmith API URL **as the app's browser code sees it**, e.g. `http://localhost:8000/api/v1`. Inside a tile the runner reroutes every request to this origin+path to the shim (adding the slot header). The shim's own upstream is its `FLAGSMITH_API_URL` env var. |
-| `flagsmith.environmentKey` | string | Client-side key (public by design). The seeder writes it. |
+| `flagsmith.environmentKey` | string | Client-side key (public by design). |
 | `dimensions` | `Dimension[]` (≥1) | At most **one** `persona` dimension. Any number of `flag` dimensions. |
 | `viewport` | `Viewport` | Used by every planned tile. Default: Desktop 1280×800. |
 | `extraTiles` | `ExtraTile[]` | Extra tiles outside the grid, e.g. one mobile tile. Default `[]`. |
@@ -117,17 +117,17 @@ Produced by the planner from a `Matrix`. The runner `PUT`s it to the shim before
 before a run   runner ── PUT /__flagmatrix/plan  (Plan) ─────────────────────▶ shim  (replaces plan, resets stats)
 client-side    browser ── header x-flagmatrix-slot: slot_3 ─────────────────▶ shim ─▶ Flagsmith
                           (added by context.route(), shim origin only)
-server-side    browser ── cookie fm_slot=slot_3 ─▶ Crave server
-                          Crave server ── identity "fm:slot_3:<user>" ──────▶ shim ─▶ Flagsmith
+server-side    browser ── cookie fm_slot=slot_3 ─▶ your server
+                          your server ── identity "fm:slot_3:<user>" ──────▶ shim ─▶ Flagsmith
 during/after   anyone  ── GET /__flagmatrix/stats ──────────────────────────▶ shim  (ShimStats)
 ```
 
 | Constant | Value | Who uses it |
 | :--- | :--- | :--- |
-| `SHIM_URL_ENV` / `SHIM_URL_FLAG` | `FLAGMATRIX_SHIM_URL` / `--shim-url` | Runner, CLI and Studio find the shim with `resolveShimUrl(flag)`: flag, then env, then `DEFAULT_SHIM_URL`. |
-| `DEFAULT_SHIM_URL` | `http://localhost:4001` | The Studio owns `:4000`. |
+| `SHIM_URL_ENV` / `SHIM_URL_FLAG` | `FLAGMATRIX_SHIM_URL` / `--shim-url` | Runner, CLI and server find the shim with `resolveShimUrl(flag)`: flag, then env, then `DEFAULT_SHIM_URL`. |
+| `DEFAULT_SHIM_URL` | `http://localhost:4001` | The server owns `:4000`. |
 | `SLOT_HEADER` | `x-flagmatrix-slot` | Runner adds it **only to requests for the shim's origin**, via `context.route()`. |
-| `SLOT_COOKIE` | `fm_slot` | Runner sets it in each context; Crave's server reads it. |
+| `SLOT_COOKIE` | `fm_slot` | Runner sets it in each context; your server reads it. |
 | `CORS_ALLOW_HEADERS` | `content-type, x-environment-key, x-flagmatrix-slot` | Minimum the shim allows in preflights. |
 | `SHIM_PLAN_PATH` | `/__flagmatrix/plan` | `PUT` a `Plan` to register; `GET` the active plan; `DELETE` to clear. |
 | `SHIM_STATS_PATH` | `/__flagmatrix/stats` | `GET` → `ShimStats`. |
@@ -141,7 +141,7 @@ during/after   anyone  ── GET /__flagmatrix/stats ────────�
 The shim holds exactly **one** plan. `PUT /__flagmatrix/plan` replaces the previous plan and **resets `ShimStats` to zero** for the new `runId`. The runner's single-flight queue keeps runs from overlapping, including between the Studio and the CLI.
 
 ### CORS
-Crave (`:3000`) and the shim (`:4001`) are different origins, and the Flagsmith JS SDK already sends a custom `X-Environment-Key` header, so the browser preflights shim requests anyway. The shim answers `OPTIONS` with:
+The app and the shim (for example `:3000` and `:4001`) are different origins, and the Flagsmith JS SDK already sends a custom `X-Environment-Key` header, so the browser preflights shim requests anyway. The shim answers `OPTIONS` with:
 - `Access-Control-Allow-Origin`: the request's `Origin`
 - `Access-Control-Allow-Headers`: the request's `Access-Control-Request-Headers` (at minimum `CORS_ALLOW_HEADERS`)
 - `Access-Control-Allow-Methods: GET, POST, OPTIONS`
@@ -170,7 +170,7 @@ A request that names a slot (header, or an `fm:<slot>:<id>` identifier) **not in
 ### Stray events (defence in depth)
 Some SDK setups send events to a separate host (e.g. `events.api.flagsmith.com`), which the shim would never see. The runner routes every browser request matching `EVENT_PATH_PATTERNS` **on any other origin to the shim** (same path, plus `SLOT_HEADER`). That way they're counted in `eventBatchesBlocked`. Dropping them in the browser would hide them and leave the counter at 0.
 
-### Server-side rendering in Crave
+### Server-side rendering
 ```ts
 import { SLOT_COOKIE, encodePreviewIdentity } from "@flagmatrix/contracts";
 
@@ -179,7 +179,7 @@ const identifier = slot ? encodePreviewIdentity(slot, userId) : userId;
 // FLAGSMITH_API_URL points at the shim; fetch with cache: "no-store" for preview requests.
 const flags = await flagsmith.getIdentityFlags(identifier, traits);
 ```
-Crave doesn't need to know the persona traits: the shim replaces them with the slot's traits.
+Your app does not need to know the persona traits: the shim replaces them with the slot's traits.
 
 ### Identity helpers
 `encodePreviewIdentity("slot_3", "user42")` → `"fm:slot_3:user42"`, `decodePreviewIdentity(id)` → `{ slotId, userId } | null`, `isPreviewIdentity(id)`.
@@ -193,7 +193,7 @@ Crave doesn't need to know the persona traits: the shim replaces them with the s
 
 **`StepResult`**: `index`, `action`, `label?`, `status` (`passed` | `failed` | `skipped`), `durationMs`, `screenshot?`.
 
-**Screenshots are files, never base64** in events or reports. The runner writes a JPEG (quality 75) after every step and refers to it by `artifactPath(runId, slotId, stepIndex)`, e.g. `/artifacts/r1/slot_3/2.jpg`. The Studio serves the artifacts directory at `/artifacts`. Only the CLI's standalone HTML report inlines images, so it works as a single file.
+**Screenshots are files, never base64** in events or reports. The runner writes a JPEG (quality 75) after every step and refers to it by `artifactPath(runId, slotId, stepIndex)`, e.g. `/artifacts/r1/slot_3/2.jpg`. The server serves the artifacts directory at `/artifacts`. Only the CLI's standalone HTML report inlines images, so it works as a single file.
 
 **`Failure`**: `kind`, `caption` (plain English, shown on the red tile), `detail?`, `stepIndex?`, `selector?`, `interceptedBy?` (readable name of the covering element).
 
@@ -227,17 +227,24 @@ One JSON message per event. Tiles update from **screenshots taken after each ste
 | `quarantine` | `runId`, `total`, `perSlot` |
 | `run_finished` | `runId`, `report` |
 
-Studio itself also emits `{ "type": "flagsmith_change", "at", "summary", "apps": [appId] }` over the same socket when a Flagsmith webhook arrives and a re-run is about to start (it is not a runner event).
+The server itself also emits `{ "type": "flagsmith_change", "at", "summary", "apps": [appId] }` over the same socket when a Flagsmith webhook arrives and a re-run is about to start (it is not a runner event).
 
-### Studio apps (`FLAGMATRIX_APPS`)
+### Apps and the server API
 
-Studio can drive several apps. `FLAGMATRIX_APPS` is a JSON array of `{ id, label, matrix, baseUrl, publicUrl, seedFile }` (or `id|label|matrix|baseUrl|publicUrl|seedFile` entries separated by `;`). `baseUrl` is the app as the **runner** reaches it, `publicUrl` the browser-facing "open app" link, `seedFile` the app seeder's JSON holding `environmentKey` (and `environmentId`). Unset, Studio exposes a single `crave` app built from `MATRIX_PATH`, `CRAVE_PUBLIC_URL` and `FLAGMATRIX_SEED_FILE`. `GET /api/plan?app=<id>` and `POST /api/run` (`?app=` or body `app`) select the app; Studio sets `matrix.app.baseUrl` and `matrix.flagsmith.environmentKey` from that app before handing the matrix to the runner, so the runner service needs no `APP_BASE_URL`. A Flagsmith webhook re-runs the app whose `seedFile` `environmentId` / `environmentKey` matches the payload's environment, otherwise the app last run from the UI.
+The FlagMatrix server (Studio UI, REST API, WebSocket and runner in one process on `:4000`) knows apps from two places:
+
+- **`flagmatrix.yml`**: `apps[]` entries (`id`, `url`, `publicUrl`, `flagsmith.*`, `matrix`, `generate`, `flows`). Read-only in the server: edits return `409 read_only`.
+- **The data directory** (`FLAGMATRIX_DATA_DIR`): apps created in the Studio (`apps.json`), their matrices (`matrices/<id>.json`), run history (`runs/<appId>/<runId>.json`) and screenshots (`artifacts/`, served at `/artifacts`).
+
+Per app, `url` is the app as the **runner's browsers** reach it and `publicUrl` is the "open app" link for humans. The server sets `matrix.app.baseUrl` and `matrix.flagsmith.environmentKey` from the app before handing the matrix to the runner. A Flagsmith webhook (`POST /api/flagsmith-webhook`, HMAC-signed) re-runs the app whose environment matches the payload.
+
+Main endpoints: `GET /health`, `GET /api/setup`, `GET|POST /api/apps`, `GET|PUT|DELETE /api/apps/:id`, `POST /api/apps/:id/matrix/generate`, `PUT /api/apps/:id/matrix`, `POST|GET /api/apps/:id/runs`, `GET /api/apps/:id/runs/:runId`, `POST /api/run` (`{ "app": "<id>", "flowId"?: "<id>" }`, returns `{ report }`; `409 busy` while another run is in progress), `GET /api/state`, WebSocket `/ws`. The full list and configuration (`flagmatrix.yml`, environment variables, data layout) are in [`docs/configuration.md`](../../docs/configuration.md); the design is in [`docs/design/product-v2.md`](../../docs/design/product-v2.md).
 
 ---
 
-## 7. App conventions (Crave, and any app under test)
+## 7. App conventions (any app under test)
 
-1. **Same test IDs in every variant.** Classic, Express Sheet and Split Pay must all use `data-testid="place-order"` for the same action, or one flow can't replay across them. Crave's contract IDs: `add-to-cart-0`, `open-checkout`, `place-order`, `order-confirmed`.
+1. **Same test IDs in every variant.** Every variant of a screen must use `data-testid="place-order"` for the same action, or one flow can't replay across them. Pick stable IDs for each flow step (for example `add-to-cart`, `open-checkout`, `place-order`, `order-confirmed`).
 2. **Readable names for captions.** The runner names an element, including one that covers a button, by trying in order: `aria-label`, then `data-fm-label`, then the `data-testid` turned into words (`loyalty-upsell-bar` → "Loyalty upsell bar"). Give anything that can overlap content a good `aria-label` or `data-fm-label`.
 3. **Point every Flagsmith SDK at the shim, including events.** Set the client and server API URL (`FLAGSMITH_API_URL`) **and** any separate events or analytics URL the SDK supports to the shim (`FLAGMATRIX_SHIM_URL` + `/api/v1/`). The runner's stray-event routing is a backstop, not the plan. Use remote evaluation only; `enableLocalEvaluation` is out of scope for v1.
 4. **No caching on preview requests** (`cache: "no-store"` in Next.js).

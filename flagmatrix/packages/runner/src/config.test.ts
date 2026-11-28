@@ -118,3 +118,12 @@ test("an explicit missing file and bad YAML are errors; missing token file is re
   await assert.rejects(loadConfig({ env: {}, path: "bad.yml", cwd }), /bad\.yml: invalid YAML/);
   await assert.rejects(loadConfig({ env: {}, path: "ok.yml", cwd }), /flagsmith\.adminTokenFile: file not found/);
 });
+
+test("adminToken and adminTokenFile together is a config error", async (t) => {
+  const cwd = await project(t, {
+    "flagmatrix.yml": "version: 1\nflagsmith:\n  adminToken: abc\n  adminTokenFile: ./token\n",
+    "token": "def\n",
+  });
+  await assert.rejects(loadConfig({ env: {}, cwd }), (error: unknown) =>
+    error instanceof ConfigError && error.issues.some((issue) => /adminToken or adminTokenFile, not both/.test(issue)));
+});

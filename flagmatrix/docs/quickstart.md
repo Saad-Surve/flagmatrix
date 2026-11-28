@@ -29,7 +29,7 @@ curl -s -X POST http://localhost:8000/api/v1/auth/login/ \
 
 FlagMatrix sends it as `Authorization: Token <token>`. This token acts as that user, so prefer an Organisation API key (see [security](security.md)).
 
-The scheme is auto-detected: a token containing a `.` is sent as `Api-Key`, anything else as `Token`. If detection guesses wrong, set `FLAGSMITH_ADMIN_AUTH_SCHEME=Token` or `Api-Key` (yml: `flagsmith.adminAuthScheme`).
+The scheme is auto-detected: a token containing a `.` is tried as `Api-Key`, anything else as `Token`, and a 401 is retried once with the other scheme. If detection guesses wrong, set `FLAGSMITH_ADMIN_AUTH_SCHEME=Token` or `Api-Key` (yml: `flagsmith.adminAuthScheme`).
 
 Save the token to a file, not to your compose file:
 
@@ -65,7 +65,7 @@ volumes:
 
 `image: flagmatrix/flagmatrix:latest` assumes the image is published. Until then, build it from this repository with `build: ./flagmatrix` (the directory containing the `Dockerfile`).
 
-`FLAGSMITH_BROWSER_API_URL` must be the Flagsmith URL exactly as your app's browser code uses it (see [browser apps](browser-apps.md)). `FLAGSMITH_ADMIN_TOKEN_FILE` is read as the whole file, trimmed, or a `KEY=value` line.
+`FLAGSMITH_BROWSER_API_URL` must be the Flagsmith URL exactly as your app's browser code uses it (see [browser apps](browser-apps.md)). `FLAGSMITH_ADMIN_TOKEN_FILE` is read as the whole file, trimmed, or as `NAME=value` lines (the first name ending in `TOKEN`).
 
 ```sh
 docker compose up -d flagmatrix
@@ -83,14 +83,14 @@ Go to <http://localhost:4000>. The setup screens:
 5. **Review.** The generated matrix in plain English: your flags and variants, segments with their priority, and running experiments with traffic split. Mobile (390×844) can be added for the riskiest combination.
 6. **Run.** Every version runs in parallel. Failing tiles open a drawer with the annotated screenshot and a one-line explanation.
 
-Prefer files over clicks? Everything in the Studio can be set in [`flagmatrix.yml`](configuration.md#flagmatrixyml).
+Prefer files over clicks? Apps, flows and the generator options can be set in [`flagmatrix.yml`](configuration.md#flagmatrixyml); those apps appear in the Studio read-only. `flagmatrix doctor` checks the setup from the command line.
 
 ## 4. Point your app at the shim
 
-The shim listens on port 4001 and passes everything without a slot straight to Flagsmith.
+The shim listens on port 4001 and passes everything without a slot straight to Flagsmith. Check it with `curl http://localhost:4001/__flagmatrix/health` (`{"ok":true}`).
 
 - **Browser-only app:** nothing to change. Tiles reroute requests to `FLAGSMITH_BROWSER_API_URL` to the shim ([details](browser-apps.md)).
-- **Server-side SDK:** point the SDK's API URL at `http://flagmatrix:4001/api/v1/` and use the identity `fm:<slot>:<user>` when the request has the `fm_slot` cookie ([details and snippets](server-side-sdks.md)). Do this for a staging or preview deployment first.
+- **Server-side SDK:** point the SDK's API URL at `http://flagmatrix:4001/api/v1/` and use the identity `fm:<slot>:<user>` when the request has the `fm_slot` cookie ([verified snippets and a one-request wiring test](server-side-sdks.md)). Do this for a staging or preview deployment first.
 
 Press **Run** in the Studio. A passing run ends with: "No test data reached your experiment. Flagsmith confirms 0 test users and 0 experiment events were stored during this run."
 
@@ -103,3 +103,4 @@ Press **Run** in the Studio. A passing run ends with: "No test data reached your
 | Every tile fails at `goto` | App URL is not reachable from the container |
 | Server-rendered flags do not change between tiles | The backend is not yet using the shim and the `fm:` identity |
 | Run returns 409 `busy` | Another run is in progress; runs are single-flight |
+| Container exits right away with `FlagMatrix cannot start` | Invalid `flagmatrix.yml`; the message lists every problem (exit code 2) |

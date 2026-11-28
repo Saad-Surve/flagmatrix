@@ -139,6 +139,9 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const shimUrl = envUrl("FLAGMATRIX_SHIM_URL") ?? DEFAULT_SHIM_URL;
   const publicUrl = envUrl("FLAGMATRIX_PUBLIC_URL") ?? file.studio.publicUrl;
 
+  if (file.flagsmith.adminToken && file.flagsmith.adminTokenFile) {
+    issues.push(`${label}: flagsmith: set adminToken or adminTokenFile, not both`);
+  }
   let adminToken = env.FLAGSMITH_ADMIN_TOKEN?.trim() || undefined;
   if (!adminToken) {
     const tokenFile = env.FLAGSMITH_ADMIN_TOKEN_FILE?.trim()
