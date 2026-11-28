@@ -104,7 +104,7 @@ test("onboarding: pick project and environment, create the app, add a flow, gene
 
     const generated = await (await json(`${url}/api/apps/acme-shop/matrix/generate`, "POST", {})).json();
     assert.deepEqual(generated.notes, ["Forced checkout_flow because it is in a running experiment."]);
-    assert.equal(generated.flows[0].summary, "Add to cart → Checkout → Place order → Order confirmed");
+    assert.equal(generated.flows[0].summary, "Open the home page → Add to cart → Checkout → Place order → Order confirmed");
     assert.equal(generated.plan.totalCombinations, 18);
     assert.ok(generated.plan.count < 18);
     const tile = generated.plan.tiles.find((t) => t.who === "Free plan users in metro cities" && t.flags.some((f) => f.variant === "Express sheet"));
@@ -444,6 +444,9 @@ test("static UI is served; artifacts only serve slot jpgs inside the artifacts d
   await withStudio({}, async ({ url, dataDir }) => {
     assert.equal((await fetch(`${url}/`)).status, 200);
     assert.equal((await fetch(`${url}/app.js`)).status, 200);
+    const favicon = await fetch(`${url}/favicon.ico`);
+    assert.equal(favicon.status, 200);
+    assert.equal(favicon.headers.get("content-type"), "image/x-icon");
     assert.equal((await fetch(`${url}/no-such-file.js`)).status, 404);
     assert.equal((await fetch(`${url}/artifacts/r1/slot_1/1.png`)).status, 404);
     assert.equal((await fetch(`${url}/artifacts/r1/slot_1/1.jpg`)).status, 404);

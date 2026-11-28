@@ -90,7 +90,10 @@ export async function startFixture({ scenario = "app", port = 0, stepDelayMs = 0
   const dataDir = await mkdtemp(path.join(tmpdir(), "fm-fixture-"));
   const flagsmith = await startFakeFlagsmith({ token: "fixture-token", catalog: sampleCatalog() });
   const shop = await createShopShots({ browser });
-  const engine = new FakeEngine({ delayMs: 30, stepDelayMs, shots: shop.shots, artifactsDir: path.join(dataDir, "artifacts"), box: COVER_BOX.desktop });
+  const engine = new FakeEngine({
+    delayMs: 30, stepDelayMs, shots: shop.shots, artifactsDir: path.join(dataDir, "artifacts"),
+    box: (slot) => slot.viewport.isMobile ? COVER_BOX.mobile : COVER_BOX.desktop,
+  });
   const history = new MemoryHistory();
 
   const apiUrl = scenario === "unreachable" ? "http://flagsmith.internal:8000/api/v1" : flagsmith.url;

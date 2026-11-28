@@ -46,7 +46,10 @@ Options:
   --name <name>            Matrix name
   --json                   Machine-readable output
 
-${EXIT_CODES}`;
+Exit codes:
+  0  matrix generated and written
+  2  invalid arguments or configuration (for example, a missing admin token or unknown environment)
+  3  generation failed (for example, Flagsmith rejected the request or the output file could not be written)`;
 
 export const PLAN_HELP = `flagmatrix plan — show the versions (tiles) a matrix will test. Nothing is run.
 
@@ -61,7 +64,10 @@ Options:
   --output <file>   Write the Plan JSON to a file
   --json            Print the Plan as JSON
 
-${EXIT_CODES}`;
+Exit codes:
+  0  plan generated
+  2  invalid arguments, configuration or matrix file
+  3  planning failed (for example, an unknown flow, a Flagsmith request failed, or the output file could not be written)`;
 
 export const CHECK_HELP = `flagmatrix check — replay a flow on every version in real browsers and report what breaks.
 

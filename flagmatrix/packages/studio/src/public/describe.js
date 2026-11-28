@@ -11,30 +11,23 @@ export function humanize(text) {
 
 const targetName = (target) => humanize(target?.testId ?? target?.id ?? target?.css ?? "element");
 
-/** One step in the words a person would use: "Click Place order". */
+/** Use the author's wording, or derive a readable label from the route or element. */
 export function describeStep(step) {
-  if (step.label) return step.label;
+  if (step.label?.trim()) return step.label.trim();
+  const testName = humanize(step.target?.testId);
   switch (step.action) {
     case "goto": return step.path === "/" ? "Open the home page" : `Open ${step.path}`;
-    case "click": return `Click ${targetName(step.target)}`;
-    case "fill": return `Type "${step.text}" into ${targetName(step.target)}`;
-    case "expectVisible": return `Check ${targetName(step.target)} is visible`;
+    case "click": return testName || `Click ${targetName(step.target)}`;
+    case "fill": return testName || `Type "${step.text}" into ${targetName(step.target)}`;
+    case "expectVisible": return testName || `Check ${targetName(step.target)} is visible`;
     case "expectText": return `Check ${targetName(step.target)} says "${step.text}"`;
     default: return humanize(step.action);
   }
 }
 
-/** "Add to cart → Checkout → Place order": labelled steps only, or every step when none is labelled. */
+/** Summarize each step in order, including steps without an explicit label. */
 export function flowSummary(flow) {
-  const steps = flow?.steps ?? [];
-  const labelled = steps.filter((s) => s.label);
-  const chosen = labelled.length ? labelled : steps;
-  const parts = [];
-  for (const s of chosen) {
-    const text = describeStep(s);
-    if (parts[parts.length - 1] !== text) parts.push(text);
-  }
-  return parts.join(" → ");
+  return (flow?.steps ?? []).map(describeStep).join(" → ");
 }
 
 
@@ -133,11 +126,15 @@ export function impactText(impact, personas = new Map()) {
   const who = (impact.affectedPersonas ?? []).map((l) => personas.get(l) ?? l);
   const variant = friendlyLabel(impact.variantLabel ?? impact.variant, impact.variant);
   const share = impact.variantWeight != null ? ` (${impact.variantWeight}% of visitors)` : "";
-  const metric = impact.metricNames?.length ? impact.metricNames.join(", ") : "the experiment's result";
-  const people = who.length ? who.join(" and ") : "some visitors";
-  return impact.severity === "invalidates"
-    ? `The "${variant}" version${share} is broken for ${people}, so ${metric} will under-count it and the experiment's result can't be trusted.`
-    : `The "${variant}" version${share} has a problem for ${people}, which may skew ${metric}.`;
+  const metrics = joinList((impact.metricNames ?? []).map((name) => `“${name.replace(/[_-]+/g, " ")}”`));
+  const people = who.length ? joinList(who) : "some visitors";
+  const version = `The “${variant}” version${share}`;
+  if (impact.severity === "invalidates") {
+    return metrics
+      ? `${version} is broken for ${people}, so the experiment will undercount ${metrics} for this version.`
+      : `${version} is broken for ${people}, so the experiment can’t reliably measure how it performs.`;
+  }
+  return `${version} has a problem for ${people}, which may skew ${metrics ? `what the experiment reports for ${metrics}` : "the experiment’s results"}.`;
 }
 
 /** One caption -> a sentence: "Place order is disabled" -> "Place order is disabled." */
@@ -174,7 +171,7 @@ export function describeMatrix(matrix) {
   return {
     name: matrix.name,
     personas: matrix.dimensions.filter((d) => d.kind === "persona").flatMap((d) =>
-      d.values.map((v) => ({ id: v.id, label: v.label, description: v.description || v.label, segments: v.segments ?? [] }))),
+      d.values.map((v) => ({ id: v.id, label: v.label, description: v.description || v.label, segments: v.segments ?? [], traits: v.traits ?? {} }))),
     flags: matrix.dimensions.filter((d) => d.kind === "flag").map((d) => ({
       feature: d.feature, label: flagName(d), description: d.description, experiment: d.experiment,
       variants: d.values.map((v) => ({ id: v.id, value: v.value, label: friendlyLabel(v.label, v.value ?? v.id), enabled: v.enabled !== false, control: Boolean(v.control), description: v.description })),
