@@ -10,5 +10,10 @@ password = os.environ.get("FLAGMATRIX_ADMIN_PASSWORD", "flagmatrix-demo")
 user = User.objects.filter(email=email).first()
 if user is None:
     user = User.objects.create_superuser(email=email, password=password, first_name="FlagMatrix", last_name="Admin")
+elif os.environ.get("FLAGMATRIX_ADMIN_PASSWORD_ENFORCE") == "1" and not user.check_password(password):
+    # Public deployments pass a private password and enforce it, so the demo default
+    # ("flagmatrix-demo", which is in this repository) never stays valid on the internet.
+    user.set_password(password)
+    user.save()
 token, _ = Token.objects.get_or_create(user=user)
 print("FLAGMATRIX_ADMIN_TOKEN=" + token.key)

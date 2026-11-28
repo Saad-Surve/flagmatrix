@@ -25,8 +25,11 @@ if [ ! -f .env ]; then
     echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)"
     echo "WAREHOUSE_CREDENTIALS_SECRET=$(openssl rand -hex 32)"
     echo "FLAGMATRIX_STUDIO_TOKEN=$(openssl rand -base64 18 | tr -d '/+=')"
+    echo "FLAGSMITH_ADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
   } > .env)
 fi
+# Older .env files predate these keys; add any that are missing without touching the rest.
+grep -q '^FLAGSMITH_ADMIN_PASSWORD=' .env || (umask 077; echo "FLAGSMITH_ADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')" >> .env)
 chmod 644 docker-compose.aws.yml Caddyfile.aws
 # Public URLs for the app config.
 sed -e "s|publicUrl: http://localhost:3000|publicUrl: https://crave.$D|" \

@@ -20,3 +20,14 @@ No long-lived credentials are stored for npm or AWS: npm uses Trusted Publishing
 | AWS | IAM OIDC provider `token.actions.githubusercontent.com` and role `flagmatrix-github-deploy`, trusted only for GitHub's immutable subject `repo:Saad-Surve@95091209/flagmatrix@1473458392:environment:aws-demo` (owner and repo IDs, so a renamed or re-created repo can't assume it), allowed to put the one bundle object in the deploy bucket and run `AWS-RunShellScript` on the one demo instance |
 
 Run it by hand from the Actions tab (**Release → Run workflow**) to redeploy without a code change.
+
+## Credentials on the public demo
+
+`deploy.sh` keeps these in `/opt/fm2/demo/.env` on the instance (never in git):
+
+| Key | Used for |
+| :--- | :--- |
+| `FLAGMATRIX_STUDIO_TOKEN` | Studio password (any user name) |
+| `FLAGSMITH_ADMIN_PASSWORD` | Flagsmith admin `admin@flagmatrix.local`; replaces the repo's demo password on every deploy |
+
+Read them with `aws ssm start-session --target <instance>` and `sudo grep -E 'STUDIO_TOKEN|ADMIN_PASSWORD' /opt/fm2/demo/.env`.
