@@ -72,6 +72,13 @@ npx flagmatrix check --server http://localhost:4000 --app shop                  
 npx skills add Saad-Surve/flagmatrix --skill flagmatrix-setup
 ```
 
+In Claude Code you can install it as a plugin from this repo's marketplace instead:
+
+```text
+/plugin marketplace add Saad-Surve/flagmatrix
+/plugin install flagmatrix@flagmatrix
+```
+
 Then tell Claude Code, Codex, Cursor or Copilot: *"Set up FlagMatrix for this project."* The [skill](skills/flagmatrix-setup/SKILL.md) takes it through these steps:
 
 1. finds your Flagsmith;

@@ -1,0 +1,13 @@
+{
+  "name": "flagmatrix",
+  "version": "0.1.1",
+  "description": "Set up FlagMatrix in a project that uses self-hosted Flagsmith, then test every flag, segment and experiment combination in real browsers.",
+  "author": {
+    "name": "Saad Surve",
+    "url": "https://github.com/Saad-Surve"
+  },
+  "homepage": "https://github.com/Saad-Surve/flagmatrix",
+  "repository": "https://github.com/Saad-Surve/flagmatrix",
+  "license": "MIT",
+  "keywords": ["flagsmith", "feature-flags", "experiments", "playwright", "testing"]
+}
