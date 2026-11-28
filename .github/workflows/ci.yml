@@ -62,7 +62,7 @@ jobs:
     name: Demo · end-to-end matrix (expected to find the planted bugs)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults: { run: { working-directory: demo } }
+    defaults: { run: { working-directory: crave } }
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build
@@ -77,6 +77,6 @@ jobs:
           test "$code" = 1
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: flagmatrix-report, path: demo/flagmatrix-report/ }
+        with: { name: flagmatrix-report, path: crave/flagmatrix-report/ }
       - if: always()
         run: docker compose logs --no-color > compose.log; docker compose down -v

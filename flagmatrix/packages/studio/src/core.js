@@ -3,7 +3,7 @@
  * Everything else in the Studio receives a `lib` object (see `loadLib`), so tests inject fakes
  * and any change to the runner library API is reconciled here, in one file.
  *
- * Consumed from the runner (product-v2 spec section 4):
+ * Consumed from the runner:
  *   RunnerEngine, loadConfig, ConfigError, FlagsmithAdmin, generateMatrix, generatePlan, RunHistory
  * Consumed from contracts: Flow, parseMatrix.
  */

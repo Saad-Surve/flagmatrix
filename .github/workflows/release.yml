@@ -3,7 +3,7 @@ name: Release
 # On every merge to main: run CI, then publish the Docker image, publish the CLI to npm
 # (only when its version is new), and redeploy the public demo on AWS.
 #
-# One-time setup (see docs/RELEASING.md):
+# One-time setup (see .github/RELEASING.md):
 #   repo variables: DOCKERHUB_USERNAME, AWS_DEPLOY_ROLE_ARN, AWS_REGION, DEPLOY_BUCKET,
 #                   DEPLOY_INSTANCE_ID, DEMO_URL
 #   repo secret:    DOCKERHUB_TOKEN (Docker Hub access token, Read & Write)
@@ -100,7 +100,8 @@ jobs:
         working-directory: flagmatrix/packages/cli
       - name: Verify
         run: |
-          for i in $(seq 1 20); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 6; done
+          # The registry can take several minutes to serve a new version.
+          for i in $(seq 1 40); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 15; done
           echo "flagmatrix@${{ needs.version.outputs.version }} did not appear on npm"; exit 1
 
   deploy:
@@ -128,7 +129,7 @@ jobs:
           aws s3 cp /tmp/bundle.tgz "s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz" --only-show-errors
       - name: Run deploy.sh on the instance (SSM)
         run: |
-          cmd="set -e; mkdir -p /opt/fmboot && cd /opt/fmboot && aws s3 cp s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz /tmp/fm-main.tgz && tar xzf /tmp/fm-main.tgz demo/deploy/aws/deploy.sh && DEPLOY_BUCKET=${{ vars.DEPLOY_BUCKET }} FLAGMATRIX_IMAGE=$IMAGE bash demo/deploy/aws/deploy.sh 2>&1 | tail -40"
+          cmd="set -e; mkdir -p /opt/fmboot && cd /opt/fmboot && aws s3 cp s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz /tmp/fm-main.tgz && tar xzf /tmp/fm-main.tgz crave/deploy/aws/deploy.sh && DEPLOY_BUCKET=${{ vars.DEPLOY_BUCKET }} FLAGMATRIX_IMAGE=$IMAGE bash crave/deploy/aws/deploy.sh 2>&1 | tail -40"
           params=$(jq -cn --arg c "$cmd" '{commands:[$c], executionTimeout:["3000"]}')
           id=$(aws ssm send-command --instance-ids "${{ vars.DEPLOY_INSTANCE_ID }}" --document-name AWS-RunShellScript \
                  --parameters "$params" --timeout-seconds 3000 --query Command.CommandId --output text)

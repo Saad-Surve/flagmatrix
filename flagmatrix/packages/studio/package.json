@@ -9,8 +9,7 @@
     "typecheck": "node --check src/server.js",
     "test": "node --test src/*.test.js",
     "start": "node src/server.js",
-    "fixture": "node src/dev/fixture-server.mjs",
-    "screenshots": "node src/dev/screenshots.mjs"
+    "fixture": "node src/dev/fixture-server.mjs"
   },
   "dependencies": {
     "@flagmatrix/contracts": "*",

@@ -33,7 +33,7 @@ COPY shim/src shim/src
 # Tests run in CI / `./mvnw verify`; skip them here to keep image builds quick and offline-friendly.
 RUN --mount=type=bind,from=ca,target=/ca cd shim && mvn -B -q -o -DskipTests package
 
-# Trimmed runtime. Explicit module list (verified by running the unit tests' scenarios and shim/parity
+# Trimmed runtime. Explicit module list (verified by running the unit tests' scenarios
 # against it): jdeps would also pull java.desktop/java.sql/java.xml because of Jackson's optional
 # integrations, which the shim never loads (about 30 MB saved). jdk.crypto.ec + java.naming are needed for
 # HTTPS upstreams; jdk.unsupported for Jackson's fast paths.

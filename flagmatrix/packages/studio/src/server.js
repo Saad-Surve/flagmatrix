@@ -1,6 +1,6 @@
 /**
  * The FlagMatrix server: Studio UI + HTTP API + live WebSocket, with the runner engine embedded.
- * See docs/design/product-v2.md section 5 for the API. Everything that needs the runner library
+ * See packages/studio/README.md (Endpoints) for the API. Everything that needs the runner library
  * goes through the injected `lib` (src/core.js), so tests run against fakes.
  */
 import { createServer } from "node:http";
@@ -247,6 +247,8 @@ export function createStudio(options = {}) {
     for (let i = 0; i < 20 && !run.runId; i++) await sleep(25); // run_queued normally arrives synchronously
     const done = Promise.resolve(promise).then(async (report) => {
       try { await ctx.history.save(app.id, report); } catch (error) { console.error(`flagmatrix: could not save run history: ${errorText(error)}`); }
+      // A finished run should be available in history as soon as the UI hears about it.
+      broadcast({ type: "run_finished", appId: app.id, runId: report.runId, report });
       return report;
     }).catch((error) => {
       broadcast({ type: "run_failed", appId: app.id, runId: run.runId, message: errorText(error) });
@@ -693,6 +695,7 @@ export function createStudio(options = {}) {
   // Wire engine events to the socket as soon as the engine exists.
   getCtx().then((ctx) => {
     ctx.engine.on?.("event", (event) => {
+      if (event.type === "run_finished") return; // broadcast after saving the report
       if (state.active && !state.active.runId && event.type === "run_queued") state.active.runId = event.runId;
       const extra = event.type === "run_started" && state.active?.matrix ? { tiles: describePlan(event.plan, state.active.matrix).tiles } : {};
       broadcast({ ...event, ...extra, appId: state.active?.appId });

@@ -34,7 +34,7 @@ Then do the same through your SDK, with the identity `fm:slot_999:u1` (or a requ
 
 Only `fm:slot_<number>:<user>` identities are treated as preview identities. Any other identifier starting with `fm:` is refused with 409 too.
 
-Snippets below were run against the shim of the working example in [`../../demo/`](../../demo/) with the plain identity (flags returned) and with `fm:slot_999:u1` (refused with 409).
+Snippets below were run against the shim of the working example in [`../../crave/`](../../crave/) with the plain identity (flags returned) and with `fm:slot_999:u1` (refused with 409).
 
 ## Node (`flagsmith-nodejs`)
 
