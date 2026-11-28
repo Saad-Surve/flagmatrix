@@ -100,7 +100,8 @@ jobs:
         working-directory: flagmatrix/packages/cli
       - name: Verify
         run: |
-          for i in $(seq 1 20); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 6; done
+          # The registry can take several minutes to serve a new version.
+          for i in $(seq 1 40); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 15; done
           echo "flagmatrix@${{ needs.version.outputs.version }} did not appear on npm"; exit 1
 
   deploy:
