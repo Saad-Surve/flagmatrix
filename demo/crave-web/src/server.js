@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ const browserApiUrl = withSlash(process.env.FLAGSMITH_BROWSER_API_URL ?? "http:/
 const browserEventsUrl = withSlash(process.env.FLAGSMITH_BROWSER_EVENTS_URL ?? browserApiUrl.replace(/v1\/$/, ""));
 const sdkBundlePath = require.resolve("@flagsmith/flagsmith");
 const STATIC = { "/static/styles.css": ["styles.css", "text/css; charset=utf-8"], "/static/app.js": ["app.js", "text/javascript; charset=utf-8"] };
+const IMAGE_RE = /^\/static\/images\/([a-z0-9-]+\.jpg)$/;
 
 const server = createServer(async (req, res) => {
   try {
@@ -26,6 +27,12 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       return send(res, 200, await readFile(path.join(publicDir, file)), type);
+    }
+    const imgMatch = req.method === "GET" ? IMAGE_RE.exec(url.pathname) : null;
+    if (imgMatch) {
+      const data = await readFile(path.join(publicDir, "images", imgMatch[1])).catch(() => null);
+      if (!data) return send(res, 404, "Not found", "text/plain");
+      return send(res, 200, data, "image/jpeg", "public, max-age=86400");
     }
     if (req.method === "GET" && url.pathname === "/vendor/flagsmith.js") {
       return send(res, 200, await readFile(sdkBundlePath), "text/javascript; charset=utf-8");
@@ -83,6 +90,14 @@ async function quote(req, res) {
   return send(res, result.status === 422 ? 422 : 502, { error: result.error, message: result.message }, "application/json");
 }
 
+const ORDER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+function makeOrderId(length = 6) {
+  let id = "";
+  for (let i = 0; i < length; i++) id += ORDER_ALPHABET[randomInt(ORDER_ALPHABET.length)];
+  return id;
+}
+
 async function order(req, res) {
   const result = await priceCart(req, await readJson(req));
   if (!result.ok) {
@@ -90,7 +105,7 @@ async function order(req, res) {
     return send(res, result.status === 422 ? 422 : 502, { error: result.error, message: result.message }, "application/json");
   }
   if (!result.quote.total) return send(res, 400, { error: "empty_cart", message: "Your cart is empty" }, "application/json");
-  const orderId = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const orderId = makeOrderId();
   return send(res, 201, { ok: true, orderId, total: result.quote.total, etaMins: result.quote.etaMins }, "application/json");
 }
 
@@ -115,7 +130,7 @@ function parseCookies(header = "") {
   return cookies;
 }
 
-function send(res, status, body, contentType) {
-  res.writeHead(status, { "content-type": contentType, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+function send(res, status, body, contentType, cacheControl = "no-store") {
+  res.writeHead(status, { "content-type": contentType, "cache-control": cacheControl, "x-content-type-options": "nosniff" });
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }

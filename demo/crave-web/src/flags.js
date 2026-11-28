@@ -37,6 +37,11 @@ export function encodePreviewIdentity(slotId, userId) {
 
 const DEFAULTS = {
   checkout_flow: { enabled: true, value: "classic" },
+  delivery_eta_mode: { enabled: true, value: JSON.stringify({ etaMins: 38, fee: 0, label: "Standard" }) },
+  loyalty_upsell_bar: { enabled: false, value: null },
+  surge_fee_banner: { enabled: false, value: JSON.stringify({ surgeFee: 19 }) },
+  member_discount: { enabled: false, value: JSON.stringify({ discountPct: 10 }) },
+  split_pay_config: { enabled: true, value: JSON.stringify({ installments: 3, minOrderValue: 240 }) },
 };
 
 function defaultFlagHandler(featureName) {
@@ -87,6 +92,16 @@ export async function evaluateFlags({ slot, userId, personaId }) {
   }
 }
 
+function parseJson(raw, fallback) {
+  if (raw === null || raw === undefined || raw === "") return fallback;
+  if (typeof raw === "object") return raw;
+  try {
+    return JSON.parse(String(raw));
+  } catch {
+    return fallback;
+  }
+}
+
 export function fromFlags(flags) {
   const read = (name) => {
     const fallback = DEFAULTS[name] ?? { enabled: false, value: null };
@@ -100,9 +115,34 @@ export function fromFlags(flags) {
   };
   const checkout = read("checkout_flow");
   const value = String(checkout.value);
+  const deliveryFlag = read("delivery_eta_mode");
+  const deliveryJson = parseJson(deliveryFlag.value, { etaMins: 38, fee: 0, label: "Standard" });
+  const surgeFlag = read("surge_fee_banner");
+  const surgeJson = parseJson(surgeFlag.value, { surgeFee: 19 });
+  const discountFlag = read("member_discount");
+  const discountJson = parseJson(discountFlag.value, { discountPct: 10 });
+  const splitPayFlag = read("split_pay_config");
+  const splitPayJson = parseJson(splitPayFlag.value, { installments: 3, minOrderValue: 240 });
+
   return {
     checkoutFlow: checkout.enabled && CHECKOUT_FLOWS.includes(value) ? value : "classic",
-    loyaltyUpsell: read("loyalty_upsell_bar").enabled,
-    surgeBanner: read("surge_fee_banner").enabled,
+    loyaltyUpsell: Boolean(read("loyalty_upsell_bar").enabled),
+    surgeBanner: Boolean(surgeFlag.enabled),
+    surgeFee: surgeFlag.enabled ? Number(surgeJson.surgeFee ?? 19) : 0,
+    deliveryConfig: {
+      enabled: Boolean(deliveryFlag.enabled),
+      etaMins: Number(deliveryJson.etaMins ?? 38),
+      fee: Number(deliveryJson.fee ?? 0),
+      label: String(deliveryJson.label ?? "Standard"),
+    },
+    memberDiscount: {
+      enabled: Boolean(discountFlag.enabled),
+      discountPct: discountFlag.enabled ? Number(discountJson.discountPct ?? 0) : 0,
+    },
+    splitPayConfig: {
+      enabled: Boolean(splitPayFlag.enabled),
+      installments: Number(splitPayJson.installments ?? 3),
+      minOrderValue: Number(splitPayJson.minOrderValue ?? 240),
+    },
   };
 }
