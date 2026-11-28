@@ -16,5 +16,6 @@
     "@flagmatrix/contracts": "*",
     "@flagmatrix/runner": "*",
     "ws": "^8.18.0"
-  }
+  },
+  "license": "MIT"
 }

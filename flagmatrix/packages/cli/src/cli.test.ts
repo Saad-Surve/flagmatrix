@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -177,7 +178,8 @@ test("init writes a matrix from Flagsmith (names resolved, plain-English descrip
     { FLAGSMITH_API_URL: fake.url, FLAGSMITH_ADMIN_TOKEN: "t" }, dir);
   assert.equal(result.code, 0, result.stderr);
   const body = JSON.parse(result.stdout) as { file: string };
-  assert.equal(body.file, path.join(dir, "m.json"));
+  // Compare real paths: on macOS the temp dir lives behind the /var → /private/var symlink.
+  assert.equal(realpathSync(body.file), realpathSync(path.join(dir, "m.json")));
   const written = JSON.parse(await readFile(path.join(dir, "m.json"), "utf8")) as { flagsmith: { environmentKey: string }; extraTiles: unknown[]; dimensions: Array<{ id: string; experiment?: string }> };
   assert.equal(written.flagsmith.environmentKey, ENV_KEY);
   assert.equal(written.extraTiles.length, 1);
