@@ -1,0 +1,151 @@
+name: Release
+
+# On every merge to main: run CI, then publish the Docker image, publish the CLI to npm
+# (only when its version is new), and redeploy the public demo on AWS.
+#
+# One-time setup (see docs/RELEASING.md):
+#   repo variables: DOCKERHUB_USERNAME, AWS_DEPLOY_ROLE_ARN, AWS_REGION, DEPLOY_BUCKET,
+#                   DEPLOY_INSTANCE_ID, DEMO_URL
+#   repo secret:    DOCKERHUB_TOKEN (Docker Hub access token, Read & Write)
+#   npm:            Trusted Publisher for package "flagmatrix" -> this repo, workflow release.yml
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      npm_new: ${{ steps.v.outputs.npm_new }}
+      sha: ${{ steps.v.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(node -p "require('./flagmatrix/packages/cli/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          if npm view "flagmatrix@$version" version >/dev/null 2>&1; then
+            echo "npm_new=false" >> "$GITHUB_OUTPUT"; echo "flagmatrix@$version is already on npm; npm publish will be skipped."
+          else
+            echo "npm_new=true" >> "$GITHUB_OUTPUT"; echo "flagmatrix@$version is new; it will be published."
+          fi
+
+  docker:
+    name: Publish Docker image
+    needs: [ci, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: flagmatrix
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/flagmatrix:latest
+            ${{ vars.DOCKERHUB_USERNAME }}/flagmatrix:${{ needs.version.outputs.version }}
+            ${{ vars.DOCKERHUB_USERNAME }}/flagmatrix:sha-${{ needs.version.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  npm:
+    name: Publish CLI to npm
+    needs: [ci, version]
+    if: needs.version.outputs.npm_new == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm Trusted Publishing (OIDC) + provenance; no npm token stored
+    defaults: { run: { working-directory: flagmatrix } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: flagmatrix/package-lock.json
+      - run: npm install -g npm@latest   # Trusted Publishing needs npm >= 11.5.1
+      - run: npm ci
+      - run: npm run build --workspace flagmatrix
+      - run: npm publish --provenance --access public
+        working-directory: flagmatrix/packages/cli
+      - name: Verify
+        run: |
+          for i in $(seq 1 20); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 6; done
+          echo "flagmatrix@${{ needs.version.outputs.version }} did not appear on npm"; exit 1
+
+  deploy:
+    name: Deploy demo to AWS
+    needs: [docker, version]
+    runs-on: ubuntu-latest
+    environment:
+      name: aws-demo
+      url: ${{ vars.DEMO_URL }}
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC -> short-lived AWS credentials; no AWS keys stored
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/flagmatrix:sha-${{ needs.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Upload bundle
+        run: |
+          git archive --format=tar.gz -o /tmp/bundle.tgz HEAD
+          aws s3 cp /tmp/bundle.tgz "s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz" --only-show-errors
+      - name: Run deploy.sh on the instance (SSM)
+        run: |
+          cmd="set -e; mkdir -p /opt/fmboot && cd /opt/fmboot && aws s3 cp s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz /tmp/fm-main.tgz && tar xzf /tmp/fm-main.tgz demo/deploy/aws/deploy.sh && DEPLOY_BUCKET=${{ vars.DEPLOY_BUCKET }} FLAGMATRIX_IMAGE=$IMAGE bash demo/deploy/aws/deploy.sh 2>&1 | tail -40"
+          params=$(jq -cn --arg c "$cmd" '{commands:[$c], executionTimeout:["3000"]}')
+          id=$(aws ssm send-command --instance-ids "${{ vars.DEPLOY_INSTANCE_ID }}" --document-name AWS-RunShellScript \
+                 --parameters "$params" --timeout-seconds 3000 --query Command.CommandId --output text)
+          echo "SSM command $id"
+          for i in $(seq 1 200); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.DEPLOY_INSTANCE_ID }}" --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Success|Failed|TimedOut|Cancelled) break;; esac
+            sleep 15
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.DEPLOY_INSTANCE_ID }}" --query StandardOutputContent --output text
+          test "$status" = Success
+      - name: Smoke test the public demo
+        run: |
+          url="${{ vars.DEMO_URL }}"
+          for i in $(seq 1 40); do
+            h=$(curl -s -o /dev/null -w '%{http_code}' "$url/health"); r=$(curl -s -o /dev/null -w '%{http_code}' "$url/")
+            echo "health=$h studio=$r"
+            if [ "$h" = 200 ] && [ "$r" = 401 ]; then exit 0; fi   # 401 = Studio up and password-protected
+            sleep 10
+          done
+          exit 1

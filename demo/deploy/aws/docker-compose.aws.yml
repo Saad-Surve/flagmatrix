@@ -1,0 +1,60 @@
+# Public deployment overlay for the demo (EC2 + Caddy HTTPS), applied by deploy.sh:
+#   docker compose -f docker-compose.yml -f docker-compose.aws.yml ...
+# Values come from demo/.env on the server (SITE_DOMAIN, secrets, FLAGMATRIX_STUDIO_TOKEN),
+# and FLAGMATRIX_IMAGE from the environment (the release workflow passes the image it just pushed).
+services:
+  crave-web:
+    environment:
+      FLAGSMITH_BROWSER_API_URL: https://flagsmith.${SITE_DOMAIN}/api/v1/
+
+  flagmatrix:
+    image: ${FLAGMATRIX_IMAGE:-saadsurve1702/flagmatrix:latest}
+    pull_policy: always
+    environment:
+      FLAGSMITH_BROWSER_API_URL: https://flagsmith.${SITE_DOMAIN}/api/v1
+      FLAGMATRIX_STUDIO_TOKEN: ${FLAGMATRIX_STUDIO_TOKEN}
+    volumes:
+      - ./flagmatrix.aws.yml:/config/flagmatrix.yml:ro
+
+  webhook:
+    environment:
+      FLAGMATRIX_STUDIO_TOKEN: ${FLAGMATRIX_STUDIO_TOKEN}
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        const url = "http://flagmatrix:4000/api/apps/crave/webhook";
+        const headers = { authorization: "Bearer " + process.env.FLAGMATRIX_STUDIO_TOKEN };
+        for (let i = 0; i < 30; i++) {
+          try {
+            const r = await fetch(url, { method: "POST", headers });
+            const t = await r.text();
+            console.log("[webhook]", r.status, t.slice(0, 300));
+            if (r.ok) process.exit(0);
+          } catch (e) { console.log("[webhook] retrying:", e.message); }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        process.exit(1);
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.aws:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - flagmatrix
+      - crave-web
+      - flagsmith
+
+volumes:
+  caddy-data:
+  caddy-config:
