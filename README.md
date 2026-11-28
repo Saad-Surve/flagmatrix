@@ -7,7 +7,7 @@ from Flagsmith and works with the flags you already have, without changing your 
 This repository has two halves:
 
 - [`flagmatrix/`](flagmatrix/README.md): the product (Safe Shim, runner, Studio, CLI).
-- [`demo/`](demo/README.md): the Crave demo, a checkout app wired to a self-hosted Flagsmith that uses FlagMatrix the way an outside team would.
+- [`crave/`](crave/README.md): the Crave demo, a checkout app wired to a self-hosted Flagsmith that uses FlagMatrix the way an outside team would.
 
 Links:
 
@@ -19,5 +19,5 @@ Links:
 Run the demo locally:
 
 ```sh
-cd demo && docker compose up --build      # then open http://localhost:4000
+cd crave && docker compose up --build      # then open http://localhost:4000
 ```

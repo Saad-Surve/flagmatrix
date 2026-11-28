@@ -103,7 +103,7 @@ persona Pro and `checkout_flow` = `split_pay`.
 ## Run it
 
 ```bash
-cd demo
+cd crave
 docker compose up --build
 ```
 
@@ -130,7 +130,7 @@ A walkthrough for the video is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 Useful commands:
 
 ```bash
-# CI-style check; the report lands in demo/flagmatrix-report/. Exit code 1 while the planted bugs exist.
+# CI-style check; the report lands in crave/flagmatrix-report/. Exit code 1 while the planted bugs exist.
 docker compose --profile check run --rm check
 
 # Re-seed Flagsmith (idempotent, safe any time)
@@ -154,7 +154,7 @@ providers need their tunnel). See [`../flagmatrix/docs/cloud-browsers.md`](../fl
 ## Layout
 
 ```
-demo/
+crave/
   docker-compose.yml     Flagsmith + seed + Crave + the founder-style flagmatrix service
   flagmatrix.yml         the only FlagMatrix configuration: app, generation, checkout flow
   seeder/                seed.mjs (Flagsmith org/project/segments/flags/experiment), admin_token.py

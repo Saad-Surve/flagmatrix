@@ -129,7 +129,7 @@ jobs:
           aws s3 cp /tmp/bundle.tgz "s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz" --only-show-errors
       - name: Run deploy.sh on the instance (SSM)
         run: |
-          cmd="set -e; mkdir -p /opt/fmboot && cd /opt/fmboot && aws s3 cp s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz /tmp/fm-main.tgz && tar xzf /tmp/fm-main.tgz demo/deploy/aws/deploy.sh && DEPLOY_BUCKET=${{ vars.DEPLOY_BUCKET }} FLAGMATRIX_IMAGE=$IMAGE bash demo/deploy/aws/deploy.sh 2>&1 | tail -40"
+          cmd="set -e; mkdir -p /opt/fmboot && cd /opt/fmboot && aws s3 cp s3://${{ vars.DEPLOY_BUCKET }}/flagmatrix-main.tgz /tmp/fm-main.tgz && tar xzf /tmp/fm-main.tgz crave/deploy/aws/deploy.sh && DEPLOY_BUCKET=${{ vars.DEPLOY_BUCKET }} FLAGMATRIX_IMAGE=$IMAGE bash crave/deploy/aws/deploy.sh 2>&1 | tail -40"
           params=$(jq -cn --arg c "$cmd" '{commands:[$c], executionTimeout:["3000"]}')
           id=$(aws ssm send-command --instance-ids "${{ vars.DEPLOY_INSTANCE_ID }}" --document-name AWS-RunShellScript \
                  --parameters "$params" --timeout-seconds 3000 --query Command.CommandId --output text)

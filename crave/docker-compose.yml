@@ -1,3 +1,4 @@
+name: crave
 # Crave demo: a food-delivery checkout that consumes FlagMatrix exactly like an outside founder
 # would (one compose service + flagmatrix.yml). See README.md.
 #

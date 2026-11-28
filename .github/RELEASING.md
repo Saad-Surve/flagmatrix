@@ -5,7 +5,7 @@ Every merge to `main` runs [`workflows/release.yml`](workflows/release.yml):
 1. **CI** — the full [`ci.yml`](workflows/ci.yml) (Node packages, Java shim, Docker smoke test, demo end-to-end). Nothing ships if it fails.
 2. **Docker Hub** — `flagmatrix/` is built for `linux/amd64` and `linux/arm64` and pushed as `<user>/flagmatrix:latest`, `:<version>` and `:sha-<commit>`.
 3. **npm** — `flagmatrix@<version>` is published (with provenance once the repo is public; npm rejects provenance from private repos), **only if that version isn't on npm yet**. To ship a new CLI, bump `version` in `flagmatrix/packages/cli/package.json` in your PR (the Docker `:<version>` tag follows the same number).
-4. **AWS** — the commit is bundled to S3 and [`demo/deploy/aws/deploy.sh`](../demo/deploy/aws/deploy.sh) runs on the EC2 instance through SSM with the image from step 2, then the public demo is smoke-tested (Studio answers and asks for its password).
+4. **AWS** — the commit is bundled to S3 and [`crave/deploy/aws/deploy.sh`](../crave/deploy/aws/deploy.sh) runs on the EC2 instance through SSM with the image from step 2, then the public demo is smoke-tested (Studio answers and asks for its password).
 
 No long-lived credentials are stored for npm or AWS: npm uses Trusted Publishing and AWS uses GitHub OIDC. Only the Docker Hub token is a secret.
 
@@ -23,11 +23,11 @@ Run it by hand from the Actions tab (**Release → Run workflow**) to redeploy w
 
 ## Credentials on the public demo
 
-`deploy.sh` keeps these in `/opt/fm2/demo/.env` on the instance (never in git):
+`deploy.sh` keeps these in `/opt/fm2/crave/.env` on the instance (never in git):
 
 | Key | Used for |
 | :--- | :--- |
 | `FLAGMATRIX_STUDIO_TOKEN` | Studio password (any user name) |
 | `FLAGSMITH_ADMIN_PASSWORD` | Flagsmith admin `admin@flagmatrix.local`; replaces the repo's demo password on every deploy |
 
-Read them with `aws ssm start-session --target <instance>` and `sudo grep -E 'STUDIO_TOKEN|ADMIN_PASSWORD' /opt/fm2/demo/.env`.
+Read them with `aws ssm start-session --target <instance>` and `sudo grep -E 'STUDIO_TOKEN|ADMIN_PASSWORD' /opt/fm2/crave/.env`.

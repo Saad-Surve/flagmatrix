@@ -10,10 +10,13 @@ if [ -d /opt/flagmatrix ]; then (cd /opt/flagmatrix && docker compose --profile 
 rm -rf /opt/fm2.new && mkdir -p /opt/fm2.new
 aws s3 cp "s3://${DEPLOY_BUCKET:-flagmatrix-deploy-967427981837}/flagmatrix-main.tgz" /tmp/fm-main.tgz
 tar xzf /tmp/fm-main.tgz -C /opt/fm2.new 2>/dev/null
-# Keep secrets from a previous v2 deploy, if any.
-[ -f /opt/fm2/demo/.env ] && cp /opt/fm2/demo/.env /opt/fm2.new/demo/.env
+# Keep secrets from a previous v2 deploy, if any (the folder was called demo/ before it became crave/).
+if [ -f /opt/fm2/crave/.env ]; then cp /opt/fm2/crave/.env /opt/fm2.new/crave/.env
+elif [ -f /opt/fm2/demo/.env ]; then cp /opt/fm2/demo/.env /opt/fm2.new/crave/.env; fi
+# Stop the old compose project "demo" (pre-rename) before the new "crave" project starts; its volumes are kept.
+docker compose -p demo down --remove-orphans || true
 rm -rf /opt/fm2 && mv /opt/fm2.new /opt/fm2
-cd /opt/fm2/demo
+cd /opt/fm2/crave
 cp deploy/aws/docker-compose.aws.yml deploy/aws/Caddyfile.aws .
 TOKEN=$(curl -sX PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')
 IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)

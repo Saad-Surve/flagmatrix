@@ -13,12 +13,12 @@ Flagsmith login: `admin@flagmatrix.local`, password `flagmatrix-demo` locally (h
 ## Before recording
 
 ```bash
-cd demo
+cd crave
 docker compose up --build -d
 docker compose --profile check run --rm check     # warms everything up; leaves one run in the Studio history
 ```
 
-Open five tabs, in this order: **Crave** (as Free · Metro), **Flagsmith** (logged in, Crave → Development → Features), **Studio** (Crave app page), the **compose file** in your editor (`demo/docker-compose.yml`, scrolled to `flagmatrix:`), and a **terminal** in `demo/`.
+Open five tabs, in this order: **Crave** (as Free · Metro), **Flagsmith** (logged in, Crave → Development → Features), **Studio** (Crave app page), the **compose file** in your editor (`crave/docker-compose.yml`, scrolled to `flagmatrix:`), and a **terminal** in `crave/`.
 
 ---
 
@@ -59,7 +59,7 @@ So how many versions of Crave exist right now? Every kind of customer, times eve
 
 ## Act 4 — For engineers (2:15 – 3:00)
 
-**Show:** `demo/docker-compose.yml`, the `flagmatrix:` service (one image, an admin token, two ports). Then `demo/flagmatrix.yml` (the app URL, the Flagsmith project, the flow).
+**Show:** `crave/docker-compose.yml`, the `flagmatrix:` service (one image, an admin token, two ports). Then `crave/flagmatrix.yml` (the app URL, the Flagsmith project, the flow).
 
 **Say:** "Adding it to a self-hosted Flagsmith is one service in your compose file: the `flagmatrix` image from Docker Hub, an admin token, a port for the Studio and one for the Safe Shim — a small Java proxy your SDKs point at during tests, which forces each version's flags and keeps test traffic out of your data."
 
