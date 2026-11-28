@@ -1,0 +1,39 @@
+# FlagMatrix configuration. Precedence: CLI flag > environment variable > this file > default.
+# ${VAR} and ${VAR:-default} are replaced in every string value.
+version: 1
+
+flagsmith:
+  apiUrl: http://flagsmith:8000/api/v1                    # what the Safe Shim forwards to; also the admin API unless overridden
+  adminTokenFile: /run/secrets/flagsmith_admin_token      # or: adminToken: ${FLAGSMITH_ADMIN_TOKEN}
+  # adminAuthScheme: Api-Key                              # Token | Api-Key. Default: auto (a key containing "." is an Organisation API key)
+  browserApiUrl: http://localhost:8000/api/v1             # Flagsmith as your app's *browser* code sees it
+
+runner:
+  maxWorkers: 4
+  # chromiumPath: /usr/bin/chromium
+  # browserWsEndpoint: ws://playwright:3000/              # connect to a remote Playwright server instead of launching Chromium
+
+apps:
+  - id: shop                                              # lowercase id
+    name: Acme Shop
+    url: http://shop:3000                                 # how FlagMatrix's browsers reach the app
+    publicUrl: http://localhost:3000                      # "open app" link for humans (optional)
+    flagsmith:
+      project: Acme Shop                                  # name or numeric id
+      environment: Development                            # name, numeric id, or client-side key
+      # environmentKey: <client-side key>                 # also accepted directly
+      # browserApiUrl: http://localhost:8000/api/v1       # per-app override
+    # matrix: ./matrices/shop.matrix.json                 # optional, relative to this file. Absent = generated from Flagsmith
+    generate:
+      features: []                                        # extra flags to force; flags in running experiments are always included
+      mobile: true                                        # add a 390x844 mobile tile for the riskiest combination
+    flows:
+      - id: checkout
+        label: Checkout
+        description: A new customer orders one dish
+        steps:
+          - { action: goto, path: / }
+          - { action: click, target: { testId: add-to-cart-0 }, label: Add to cart }
+          - { action: click, target: { testId: open-checkout }, label: Checkout }
+          - { action: click, target: { testId: place-order }, label: Place order }
+          - { action: expectVisible, target: { testId: order-confirmed }, label: Order confirmed }

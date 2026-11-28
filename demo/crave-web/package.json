@@ -1,0 +1,14 @@
+{
+  "name": "crave-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test src/*.test.js"
+  },
+  "dependencies": {
+    "@flagsmith/flagsmith": "^12.6.0",
+    "flagsmith-nodejs": "^8.1.2"
+  }
+}

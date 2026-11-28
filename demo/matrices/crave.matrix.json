@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "name": "Crave checkout",
+  "app": { "baseUrl": "http://crave-web:3000" },
+  "flagsmith": {
+    "apiUrl": "http://localhost:8000/api/v1",
+    "environmentKey": "REPLACED_BY_SEEDER"
+  },
+  "dimensions": [
+    {
+      "id": "persona",
+      "kind": "persona",
+      "label": "User type",
+      "description": "Who is ordering. Traits go to Flagsmith, which decides the segments for real.",
+      "values": [
+        {
+          "id": "free_metro", "label": "Free Metro",
+          "description": "Free plan customers in metro cities",
+          "traits": { "plan": "free", "city_tier": "metro", "beta_opt_in": false },
+          "segments": ["free_metro_users"]
+        },
+        {
+          "id": "pro", "label": "Pro",
+          "description": "Crave Pro members: free delivery and a 10% member discount",
+          "traits": { "plan": "pro", "city_tier": "metro", "beta_opt_in": false },
+          "segments": ["pro_members"]
+        },
+        {
+          "id": "vip_beta", "label": "VIP Beta",
+          "description": "Free metro customers who opted into the beta (beta wins over free metro)",
+          "traits": { "plan": "free", "city_tier": "metro", "beta_opt_in": true },
+          "segments": ["vip_beta", "free_metro_users"]
+        },
+        {
+          "id": "free_tier2", "label": "Free Tier 2",
+          "description": "Free plan customers outside the metro cities (no segment applies)",
+          "traits": { "plan": "free", "city_tier": "tier2", "beta_opt_in": false },
+          "segments": []
+        }
+      ]
+    },
+    {
+      "id": "checkout_flow",
+      "kind": "flag",
+      "label": "Checkout",
+      "feature": "checkout_flow",
+      "description": "A/B/C checkout experiment: classic review screen, express bottom sheet, or split pay.",
+      "experiment": "Checkout flow A/B/C",
+      "values": [
+        { "id": "classic", "label": "Classic", "description": "Review screen, 40% of traffic", "enabled": true, "value": "classic", "control": true },
+        { "id": "express_sheet", "label": "Express Sheet", "description": "One-step bottom sheet, 40% of traffic", "enabled": true, "value": "express_sheet" },
+        { "id": "split_pay", "label": "Split Pay", "description": "Pay in 3 instalments, 20% of traffic", "enabled": true, "value": "split_pay" }
+      ]
+    },
+    {
+      "id": "delivery_eta",
+      "kind": "flag",
+      "label": "Delivery config",
+      "feature": "delivery_eta_mode",
+      "description": "Server-side delivery time and fee, evaluated by the pricing service.",
+      "values": [
+        { "id": "standard", "label": "Standard · 38 min", "description": "Standard delivery, free", "enabled": true, "value": "{\"etaMins\":38,\"fee\":0,\"label\":\"Standard\"}", "control": true },
+        { "id": "metro_express", "label": "Metro · 18 min", "description": "Express delivery for ₹29", "enabled": true, "value": "{\"etaMins\":18,\"fee\":29,\"label\":\"Express\"}" }
+      ]
+    }
+  ],
+  "viewport": { "id": "desktop", "label": "Desktop", "width": 1280, "height": 800 },
+  "extraTiles": [
+    {
+      "viewport": { "id": "mobile", "label": "Mobile", "width": 390, "height": 844, "isMobile": true },
+      "picks": { "persona": "free_metro", "checkout_flow": "express_sheet", "delivery_eta": "metro_express" }
+    }
+  ],
+  "flows": [
+    {
+      "id": "checkout",
+      "label": "Checkout",
+      "description": "A hungry customer adds the burger to the cart, checks out and places the order.",
+      "steps": [
+        { "action": "goto", "path": "/" },
+        { "action": "click", "target": { "testId": "add-to-cart-0" }, "label": "Add to cart" },
+        { "action": "click", "target": { "testId": "open-checkout" }, "label": "Checkout" },
+        { "action": "click", "target": { "testId": "place-order" }, "label": "Place order" },
+        { "action": "expectVisible", "target": { "testId": "order-confirmed" }, "label": "Order confirmed" }
+      ]
+    }
+  ],
+  "strategy": { "mode": "auto", "exhaustiveMax": 6 }
+}

@@ -1,0 +1,39 @@
+# Paste this service into your existing Flagsmith docker-compose.yml.
+# Then open http://localhost:4000.
+services:
+  flagmatrix:
+    image: saadsurve1702/flagmatrix:latest        # published for amd64 + arm64; or: build: ./flagmatrix
+    environment:
+      # Flagsmith API as reachable from this container. The shim forwards here,
+      # and the admin API is derived from it unless FLAGSMITH_ADMIN_API_URL is set.
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
+      # Admin token: an Organisation API key (Organisation settings -> API Keys)
+      # or a user token. Read from a docker secret, never from the compose file.
+      FLAGSMITH_ADMIN_TOKEN_FILE: /run/secrets/flagsmith_admin_token
+      # FLAGSMITH_ADMIN_AUTH_SCHEME: Api-Key   # or Token; auto-detected if unset
+      # Flagsmith URL exactly as your app's BROWSER code uses it (tiles reroute it to the shim).
+      FLAGSMITH_BROWSER_API_URL: http://localhost:8000/api/v1
+      # Optional:
+      # FLAGMATRIX_MAX_WORKERS: 4
+      # FLAGMATRIX_STUDIO_TOKEN: change-me     # require a token for the Studio
+      # FLAGMATRIX_PUBLIC_URL: http://flagmatrix:4000   # lets Flagsmith webhooks trigger re-runs
+    secrets: [flagsmith_admin_token]
+    ports:
+      - "127.0.0.1:4000:4000"   # Studio + API: keep on localhost or behind your VPN/SSO
+      - "4001:4001"             # Safe Shim: point server-side SDKs here (preview/staging)
+    volumes:
+      - flagmatrix-data:/data   # apps, matrices, run history, screenshots
+      # - ./flagmatrix.yml:/config/flagmatrix.yml:ro   # optional config file
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+    depends_on:
+      - flagsmith
+
+secrets:
+  flagsmith_admin_token:
+    file: ./secrets/flagsmith_admin_token   # one line: the token. Add secrets/ to .gitignore
+
+volumes:
+  flagmatrix-data:

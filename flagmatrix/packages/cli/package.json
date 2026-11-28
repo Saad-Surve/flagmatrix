@@ -1,0 +1,51 @@
+{
+  "name": "flagmatrix",
+  "version": "0.1.0",
+  "description": "Test every combination of your Flagsmith flags, segments and experiments in real browsers, without touching experiment data.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "flagmatrix": "dist/flagmatrix.js"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist/flagmatrix.js"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "flagsmith",
+    "feature-flags",
+    "testing",
+    "playwright",
+    "experiments"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/bundle.mjs",
+    "prebuild": "npm run build --workspace @flagmatrix/contracts && npm run build --workspace @flagmatrix/runner",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretypecheck": "npm run build --workspace @flagmatrix/contracts && npm run build --workspace @flagmatrix/runner",
+    "test": "npm run build && node --test \"dist/**/*.test.js\""
+  },
+  "dependencies": {
+    "playwright": "^1.56.0"
+  },
+  "devDependencies": {
+    "@flagmatrix/contracts": "0.1.0",
+    "@flagmatrix/runner": "0.1.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Saad-Surve/flagmatrix.git",
+    "directory": "flagmatrix/packages/cli"
+  },
+  "homepage": "https://github.com/Saad-Surve/flagmatrix/tree/main/flagmatrix#readme",
+  "bugs": {
+    "url": "https://github.com/Saad-Surve/flagmatrix/issues"
+  }
+}

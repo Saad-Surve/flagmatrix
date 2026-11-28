@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  node:
+    name: Product · Node packages
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: flagmatrix } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: flagmatrix/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Contracts JSON Schema is up to date
+        run: npm run schema --workspace @flagmatrix/contracts && git diff --exit-code packages/contracts/schema
+      - name: CLI packs and runs from the tarball
+        run: |
+          cd packages/cli && npm pack --pack-destination /tmp
+          mkdir /tmp/cli-smoke && cd /tmp/cli-smoke && npm init -y >/dev/null
+          npm install /tmp/flagmatrix-*.tgz
+          npx flagmatrix --help
+
+  shim:
+    name: Product · Java Safe Shim
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: flagmatrix/shim } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - run: ./mvnw -B -ntp verify
+
+  image:
+    name: Product · Docker image
+    runs-on: ubuntu-latest
+    needs: [node, shim]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: flagmatrix
+          tags: flagmatrix/flagmatrix:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          docker run -d --name fm -p 4000:4000 -p 4001:4001 flagmatrix/flagmatrix:ci
+          for i in $(seq 1 30); do curl -fs localhost:4001/__flagmatrix/health && curl -fs localhost:4000/health && exit 0; sleep 2; done
+          docker logs fm; exit 1
+
+  demo:
+    name: Demo · end-to-end matrix (expected to find the planted bugs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: demo } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Wait for FlagMatrix
+        run: for i in $(seq 1 90); do curl -fs localhost:4000/health && exit 0; sleep 5; done; docker compose ps; exit 1
+      - name: Run the matrix through the FlagMatrix CLI (exit code 1 = bugs found)
+        run: |
+          set +e
+          docker compose --profile check run --rm check
+          code=$?
+          echo "flagmatrix check exited with $code"
+          test "$code" = 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: flagmatrix-report, path: demo/flagmatrix-report/ }
+      - if: always()
+        run: docker compose logs --no-color > compose.log; docker compose down -v
