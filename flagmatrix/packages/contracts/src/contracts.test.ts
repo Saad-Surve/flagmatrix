@@ -38,7 +38,7 @@ const slot: Slot = {
   extra: false,
 };
 
-const plan = { runId: "r1", matrixName: "Crave checkout", strategy: "exhaustive", totalCombinations: 4, slots: [slot] };
+const plan = { runId: "r1", matrixName: "Shop checkout", strategy: "exhaustive", totalCombinations: 4, slots: [slot] };
 
 const slotResult = {
   slotId: "slot_1",
@@ -78,7 +78,7 @@ function report(overrides: Partial<RunReport> = {}): RunReport {
 
 // --- matrix.json -----------------------------------------------------------
 
-test("crave example matrix parses and fills defaults", () => {
+test("example checkout matrix parses and fills defaults", () => {
   const m = parseMatrix(example);
   assert.equal(m.dimensions.length, 3);
   assert.equal(m.strategy.mode, "auto");

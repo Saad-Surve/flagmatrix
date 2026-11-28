@@ -119,8 +119,13 @@ First start takes a few minutes (Flagsmith migrations, Maven and Docker builds).
 | http://localhost:8000 | Flagsmith. Login `admin@flagmatrix.local` / `flagmatrix-demo` |
 | http://localhost:4001/__flagmatrix/health | FlagMatrix Safe Shim |
 
-All ports are bound to 127.0.0.1. Open the Studio, pick the `crave` app and press Run: the grid
-shows every persona x checkout variant x delivery config in its own tile, two of them red.
+All ports are bound to 127.0.0.1. Open the Studio, pick the `crave` app and press Run: FlagMatrix
+generates the versions from Flagsmith (4 kinds of visitor, one per segment plus "in no segment",
+x 3 checkout variants = 12 versions, plus the riskiest one again on a 390x844 phone) and three of the
+13 turn red: both planted bugs, and the upsell bug again on the phone. Change a flag or a segment
+override in Flagsmith and the grid re-runs by itself a few seconds later (live re-run webhook).
+
+A walkthrough for the video is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
 Useful commands:
 
@@ -135,8 +140,16 @@ docker compose run --rm seeder
 docker compose down -v
 ```
 
-If `docker.flagsmith.com` is not reachable from your network, set
-`FLAGSMITH_IMAGE=flagsmith/flagsmith:latest` (Docker Hub) before `docker compose up`.
+Flagsmith comes from Docker Hub (`flagsmith/flagsmith:latest`); set `FLAGSMITH_IMAGE` to pin a
+version or use another registry (e.g. `docker.flagsmith.com/flagsmith/flagsmith:latest`).
+
+### Real phones and cloud browsers
+
+The phone tile is a 390x844 touch viewport in the local Chromium. To run tiles on a remote browser
+(a local `npx playwright run-server`, or a cloud device grid that exposes a Playwright endpoint), set
+`FLAGMATRIX_BROWSER_WS_ENDPOINT` (and `FLAGMATRIX_BROWSER_CONNECT_HEADERS` for credentials) on the
+`flagmatrix` service. The remote browser must be able to reach `crave-web` and the shim (cloud
+providers need their tunnel). See [`../flagmatrix/docs/cloud-browsers.md`](../flagmatrix/docs/cloud-browsers.md).
 
 To use a hand-written matrix instead of one generated from Flagsmith, uncomment the `matrix:` line
 in `flagmatrix.yml`; the fallback lives in [`matrices/crave.matrix.json`](matrices/crave.matrix.json).

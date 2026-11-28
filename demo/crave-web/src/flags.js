@@ -21,9 +21,9 @@ export const CHECKOUT_FLOWS = ["classic", "express_sheet", "split_pay"];
 
 export function resolveEnvironmentKey(env = process.env) {
   if (env.FLAGSMITH_ENVIRONMENT_KEY) return env.FLAGSMITH_ENVIRONMENT_KEY;
-  if (env.FLAGMATRIX_SEED_FILE) {
+  if (env.CRAVE_SEED_FILE) {
     try {
-      return JSON.parse(readFileSync(env.FLAGMATRIX_SEED_FILE, "utf8")).environmentKey ?? null;
+      return JSON.parse(readFileSync(env.CRAVE_SEED_FILE, "utf8")).environmentKey ?? null;
     } catch {
       return null;
     }

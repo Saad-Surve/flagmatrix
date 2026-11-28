@@ -155,7 +155,7 @@ services:
       PORT: 3000
       # Server-side SDK -> FlagMatrix Safe Shim -> Flagsmith. Ordinary requests pass through untouched.
       FLAGSMITH_API_URL: http://flagmatrix:4001/api/v1
-      FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
+      CRAVE_SEED_FILE: /seed/flagsmith.json
       # Browser SDK talks to Flagsmith directly. FlagMatrix reroutes it in preview tiles; Crave's
       # browser code contains nothing about FlagMatrix.
       FLAGSMITH_BROWSER_API_URL: http://localhost:8000/api/v1/
@@ -176,7 +176,7 @@ services:
       PORT: 8080
       # Java Flagsmith SDK -> FlagMatrix Safe Shim -> Flagsmith.
       FLAGSMITH_API_URL: http://flagmatrix:4001/api/v1
-      FLAGMATRIX_SEED_FILE: /seed/flagsmith.json
+      CRAVE_SEED_FILE: /seed/flagsmith.json
     volumes:
       - seed:/seed:ro
     depends_on:

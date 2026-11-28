@@ -48,10 +48,10 @@ test("failure lines say which version failed and group identical captions across
   const lines = describeFailures([
     { slotId: "a", caption: "Loyalty upsell bar covers Place order button." }, { slotId: "b", caption: "Loyalty upsell bar covers Place order button." },
     { slotId: "c", caption: "Place order is disabled." },
-  ], [tile("a", false), tile("b", true), { slotId: "c", onPhrase: "Crave Pro members on split pay checkout", mobile: false }]);
+  ], [tile("a", false), tile("b", true), { slotId: "c", onPhrase: "Pro members on split pay checkout", mobile: false }]);
   assert.deepEqual(lines.map((l) => l.text), [
     "Free-plan customers on express sheet checkout \u2014 Loyalty upsell bar covers Place order button (on desktop and on a phone).",
-    "Crave Pro members on split pay checkout \u2014 Place order is disabled.",
+    "Pro members on split pay checkout \u2014 Place order is disabled.",
   ]);
 });
 

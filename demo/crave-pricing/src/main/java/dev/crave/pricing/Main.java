@@ -19,7 +19,7 @@ public final class Main {
 
   public static void main(String[] args) throws IOException {
     int port = Integer.parseInt(env("PORT", "8080"));
-    String seedFile = env("FLAGMATRIX_SEED_FILE", "");
+    String seedFile = env("CRAVE_SEED_FILE", "");
     FlagSource flags = new FlagSource(
         env("FLAGSMITH_API_URL", "http://localhost:8000/api/v1"),
         env("FLAGSMITH_ENVIRONMENT_KEY", ""),

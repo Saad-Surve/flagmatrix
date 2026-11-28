@@ -1,6 +1,6 @@
 /**
  * Preview identities: fm:<slot>:<id>. Shared by the shim (decode), the runner
- * (client-side identify), and Crave's SSR code (encode the slot into the identity).
+ * (client-side identify), and the app's server-side code (encode the slot into the identity).
  */
 export const IDENTITY_PREFIX = "fm";
 

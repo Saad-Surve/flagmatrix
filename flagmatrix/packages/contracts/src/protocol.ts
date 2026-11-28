@@ -4,7 +4,7 @@
  *
  *   runner ──PUT  /__flagmatrix/plan (Plan)──────────────▶ shim   (before a run; resets stats)
  *   browser ─ x-flagmatrix-slot: slot_3 ─────────────────▶ shim   (added by context.route, shim origin only)
- *   browser ─ cookie fm_slot=slot_3 ─▶ Crave server ─ identity fm:slot_3:<user> ─▶ shim  (SSR)
+ *   browser ─ cookie fm_slot=slot_3 ─▶ app server ─ identity fm:slot_3:<user> ─▶ shim  (SSR)
  *
  * The shim looks the slot up in the registered plan, sends the slot's traits on
  * a transient identity (always upstream POST /identities/), applies its flag
@@ -38,7 +38,7 @@ export function resolveShimUrl(
  */
 export const SLOT_HEADER = "x-flagmatrix-slot";
 
-/** Set by the runner in each BrowserContext; Crave's server reads it for SSR. */
+/** Set by the runner in each BrowserContext; the app's server reads it for server-side evaluation. */
 export const SLOT_COOKIE = "fm_slot";
 
 /**
