@@ -203,6 +203,21 @@ test("a yml app that names its environment is resolved through the admin API", a
 
 // ---- runs: single flight, sync CI entry ----------------------------------------------------------
 
+test("POST /api/run (CI) waits for an in-flight run instead of failing with busy", async () => {
+  const engine = new FakeEngine(); engine.hold();
+  await withStudio({ apps: [ymlApp()], engine }, async ({ url }) => {
+    await json(`${url}/api/apps/shop/matrix/generate`, "POST", {});
+    assert.equal((await json(`${url}/api/apps/shop/runs`, "POST", {})).status, 202);
+    const ci = json(`${url}/api/run`, "POST", { app: "shop" });
+    await new Promise((r) => setTimeout(r, 300));
+    engine.release();
+    const res = await ci;
+    assert.equal(res.status, 200);
+    assert.ok((await res.json()).report);
+    assert.equal(engine.runs.length, 2);
+  });
+});
+
 test("a second run while one is in progress gets 409 busy with a friendly message", async () => {
   const engine = new FakeEngine(); engine.hold();
   await withStudio({ apps: [ymlApp()], engine }, async ({ url }) => {

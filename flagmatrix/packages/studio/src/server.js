@@ -531,8 +531,18 @@ export function createStudio(options = {}) {
     if (!appId) throw new HttpError(400, "bad_run", 'Say which app to run: { "app": "<id>" }.');
     const app = await findApp(ctx, String(appId));
     const opts = runOptions(body);
-    const { done } = await launch(ctx, app, opts);
-    return ok({ report: await done });
+    // CI waits its turn: a live re-run (e.g. a Flagsmith webhook fired while CI was seeding) is not a reason to fail.
+    const waitMs = Number(env.FLAGMATRIX_RUN_WAIT_MS ?? 15 * 60_000);
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      try {
+        const { done } = await launch(ctx, app, opts);
+        return ok({ report: await done });
+      } catch (error) {
+        if (!(error instanceof HttpError && error.code === "busy") || Date.now() >= deadline) throw error;
+        await sleep(500);
+      }
+    }
   });
 
   route("GET", "/api/state", async () => {

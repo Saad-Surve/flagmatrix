@@ -26,6 +26,7 @@ Precedence, highest first: **CLI flag > environment variable > `flagmatrix.yml` 
 | `FLAGMATRIX_STUDIO_TOKEN` | none | server | If set, the Studio UI and API require it (basic-auth password or `Authorization: Bearer`). `/health` and the webhook endpoint stay open (yml: `studio.token`) |
 | `FLAGMATRIX_SHIM_JAVA_OPTS` | `-XX:+UseSerialGC -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 -Xshare:auto -Xlog:cds=off -Xlog:cds+dynamic=off` | image entrypoint | JVM flags for the shim |
 | `FLAGMATRIX_VERIFY_SETTLE_MS` | `1500` | runner | Wait before the post-run experiment event count |
+| `FLAGMATRIX_RUN_WAIT_MS` | `900000` (15 min) | server | How long `POST /api/run` (used by `flagmatrix check --server`) waits for an in-progress run, e.g. a live re-run, before giving up |
 
 ## `flagmatrix.yml`
 
