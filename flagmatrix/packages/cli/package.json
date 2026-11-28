@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "flagmatrix": "./dist/flagmatrix.js"
+    "flagmatrix": "dist/flagmatrix.js"
   },
   "files": [
     "LICENSE",
