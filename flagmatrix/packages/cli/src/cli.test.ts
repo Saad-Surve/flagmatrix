@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -42,7 +42,8 @@ test("argument parsing: values, =, lists, booleans, errors", () => {
 });
 
 test("--help, --version and per-command help", async () => {
-  assert.equal((await cli(["--version"])).stdout.trim(), "0.1.0");
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+  assert.equal((await cli(["--version"])).stdout.trim(), pkg.version);
   const main = await cli(["--help"]);
   assert.equal(main.code, 0);
   for (const word of ["init", "plan", "check", "doctor", "Exit codes:"]) assert.match(main.stdout, new RegExp(word));
