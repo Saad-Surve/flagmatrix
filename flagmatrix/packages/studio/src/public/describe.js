@@ -171,7 +171,7 @@ export function describeMatrix(matrix) {
   return {
     name: matrix.name,
     personas: matrix.dimensions.filter((d) => d.kind === "persona").flatMap((d) =>
-      d.values.map((v) => ({ id: v.id, label: v.label, description: v.description || v.label, segments: v.segments ?? [] }))),
+      d.values.map((v) => ({ id: v.id, label: v.label, description: v.description || v.label, segments: v.segments ?? [], traits: v.traits ?? {} }))),
     flags: matrix.dimensions.filter((d) => d.kind === "flag").map((d) => ({
       feature: d.feature, label: flagName(d), description: d.description, experiment: d.experiment,
       variants: d.values.map((v) => ({ id: v.id, value: v.value, label: friendlyLabel(v.label, v.value ?? v.id), enabled: v.enabled !== false, control: Boolean(v.control), description: v.description })),

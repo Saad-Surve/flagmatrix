@@ -45,7 +45,7 @@ export async function flowView(ctx, { id }) {
   const readOnly = detail.app.managed;
   const root = h("div");
   const builder = h("div");
-  const summary = h("p.flow-line", { "aria-live": "polite" });
+  const summary = h("p.flow-inline", { "aria-live": "polite" });
   const errorHost = h("div");
 
   const flowObject = () => ({ id: existing?.id ?? slug(model.label), label: model.label.trim() || "Flow", ...(model.description.trim() ? { description: model.description.trim() } : {}), steps: fromRows(model.rows) });
@@ -62,7 +62,7 @@ export async function flowView(ctx, { id }) {
     const target = h("input.f-a", { type: "text", "aria-label": `Step ${i + 1} ${k.target.toLowerCase()}`, placeholder: k.targetPlaceholder, value: r.target, oninput: (e) => { r.target = e.target.value; refreshSummary(); }, spellcheck: "false", autocomplete: "off" });
     const text = k.text ? h("input.f-b", { type: "text", "aria-label": `Step ${i + 1} ${k.text.toLowerCase()}`, placeholder: k.textPlaceholder, value: r.text, oninput: (e) => (r.text = e.target.value) }) : null;
     if (!k.text) target.style.gridColumn = "span 2";
-    const label = h("input.f-label", { type: "text", "aria-label": `Step ${i + 1} name`, placeholder: "Name this step for people, e.g. Add to cart", value: r.label, oninput: (e) => { r.label = e.target.value; refreshSummary(); } });
+    const label = h("input.f-label", { type: "text", "aria-label": `Step ${i + 1} name`, placeholder: "Step label for reports, e.g. Add to cart", value: r.label, oninput: (e) => { r.label = e.target.value; refreshSummary(); } });
     return h("li.step-row", typeSel, target, text,
       h("div.row-actions",
         h("button.icon-btn", { type: "button", "aria-label": `Move step ${i + 1} up`, disabled: i === 0, onclick: () => move(-1) }, icon("up")),
@@ -76,11 +76,11 @@ export async function flowView(ctx, { id }) {
     if (model.jsonMode) {
       const ta = h("textarea", { "aria-label": "Flow as JSON", spellcheck: "false", oninput: (e) => (model.json = e.target.value) });
       ta.value = model.json;
-      builder.append(h("div.field", h("label", "Flow JSON"), h("p.hint", ["A flow object, or just a list of steps. Steps use the same format as ", h("code", "matrix.json"), "."]), ta));
+      builder.append(h("div.field", h("label", "Flow JSON"), h("p.hint", ["A flow object or list of steps in ", h("code", "matrix.json"), " format."]), ta));
     } else {
       builder.append(
         h("ol.steps-edit", model.rows.map(row)),
-        h("div", { style: { marginTop: "10px" } }, h("button.btn.small", { type: "button", onclick: () => { model.rows.push({ action: "click", target: "", label: "", text: "", targetKind: "testId" }); renderBuilder(); builder.querySelector(".step-row:last-child .f-a")?.focus(); } }, icon("plus", 14), "Add a step")));
+        h("div", { style: { marginTop: "8px" } }, h("button.btn.sm", { type: "button", onclick: () => { model.rows.push({ action: "click", target: "", label: "", text: "", targetKind: "testId" }); renderBuilder(); builder.querySelector(".step-row:last-child .f-a")?.focus(); } }, icon("plus", 14), "Add a step")));
     }
     refreshSummary();
   }
@@ -90,7 +90,7 @@ export async function flowView(ctx, { id }) {
     try {
       const flow = parseJson(model.json, flowObject());
       model.label = flow.label; model.description = flow.description ?? ""; model.rows = toRows(flow); model.jsonMode = false; renderBuilder(); clear(errorHost);
-    } catch (e) { clear(errorHost).append(h("div.banner.error", { role: "alert" }, e.message)); }
+    } catch (e) { clear(errorHost).append(h("div.notice.error", { role: "alert" }, icon("cross", 15), h("div.notice-title", "Invalid JSON"), h("div.notice-body", e.message))); }
   }
   function parseJson(text, base) {
     let v;
@@ -104,34 +104,49 @@ export async function flowView(ctx, { id }) {
   const save = h("button.btn.primary", { type: "button", onclick: async () => {
     clear(errorHost);
     let flow;
-    try { flow = model.jsonMode ? parseJson(model.json, flowObject()) : flowObject(); } catch (e) { errorHost.append(h("div.banner.error", { role: "alert" }, e.message)); return; }
+    try { flow = model.jsonMode ? parseJson(model.json, flowObject()) : flowObject(); } catch (e) {
+      errorHost.append(h("div.notice.error", { role: "alert" }, icon("cross", 15), h("div.notice-title", "Invalid flow"), h("div.notice-body", e.message)));
+      return;
+    }
     const bad = !model.jsonMode && model.rows.findIndex((r) => r.action !== "goto" && !r.target.trim());
-    if (bad >= 0) { errorHost.append(h("div.banner.error", { role: "alert" }, `Step ${bad + 1} needs an element test id (the data-testid on your page).`)); return; }
-    if (!flow.steps.length) { errorHost.append(h("div.banner.error", { role: "alert" }, "Add at least one step.")); return; }
+    if (bad >= 0) {
+      errorHost.append(h("div.notice.error", { role: "alert" }, icon("cross", 15), h("div.notice-title", "Missing target"), h("div.notice-body", `Step ${bad + 1} needs an element test id (data-testid on your page).`)));
+      return;
+    }
+    if (!flow.steps.length) {
+      errorHost.append(h("div.notice.error", { role: "alert" }, icon("cross", 15), h("div.notice-title", "No steps"), h("div.notice-body", "Add at least one step.")));
+      return;
+    }
     save.disabled = true;
     try {
       await ctx.api(`/api/apps/${encodeURIComponent(id)}`, { method: "PUT", body: { flows: [flow] } });
       ctx.go(`#/app/${encodeURIComponent(id)}/review`);
-    } catch (e) { errorHost.append(h("div.banner.error", { role: "alert" }, e.message)); save.disabled = false; }
+    } catch (e) {
+      errorHost.append(h("div.notice.error", { role: "alert" }, icon("cross", 15), h("div.notice-title", "Save failed"), h("div.notice-body", e.message)));
+      save.disabled = false;
+    }
   } }, "Save flow and review versions");
 
   if (readOnly) {
-    return h("div", h("div.page-head", h("div", h("h1", "Flow"), h("p.sub", "This app's flow is managed in flagmatrix.yml. Edit the file and restart FlagMatrix to change it."))),
-      h("p.flow-line", { style: { marginTop: "20px" } }, detail.flows[0]?.summary ?? ""), h("p", h("a.btn", { href: `#/app/${encodeURIComponent(id)}` }, "Back to app")));
+    return h("div",
+      h("div.page-head", h("div.page-head-main", h("h1", "Flow"), h("p.page-meta", "This app's flow is managed in flagmatrix.yml. Edit that file and restart FlagMatrix to change it."))),
+      h("div.section-stack", h("p.flow-inline", detail.flows[0]?.summary ?? ""), h("div", h("a.btn", { href: `#/app/${encodeURIComponent(id)}` }, "Back to app"))));
   }
 
   const nameInput = h("input", { type: "text", id: "flow-name", value: model.label, oninput: (e) => { model.label = e.target.value; refreshSummary(); } });
   root.append(
-    h("div.page-head", h("div", h("div.crumbs", h("a", { href: `#/app/${encodeURIComponent(id)}` }, detail.app.name)), h("h1", "What should a visitor do?"),
-      h("p.sub", "Describe the journey that must keep working in every version, such as adding something to the basket and paying. FlagMatrix replays these steps in each version."))),
+    h("div.page-head", h("div.page-head-main",
+      h("h1", "What should a visitor do?"),
+      h("p.page-meta", "Describe the journey that must keep working in every version, such as adding an item to the cart and placing an order."))),
     h("div", { style: { marginTop: "20px" } }, stepper(3)),
     h("div.form", { style: { marginTop: "28px", maxWidth: "860px" } },
-      h("div.field", h("label", { for: "flow-name" }, "Name of this flow"), nameInput),
-      h("div.field", h("div.label", "Steps"), h("p.hint", ["Point at elements by their ", h("code", "data-testid"), ", which developers add to buttons and fields. Give the important steps a short name; those names are what you will read in results."]), builder),
+      h("div.field", h("label", { for: "flow-name" }, "Flow name"), nameInput),
+      h("div.field", h("div.label", "Steps"), h("p.hint", ["Target elements by their ", h("code", "data-testid"), ". Give key steps a short label for reports."]), builder),
       h("div.field", h("div.label", "FlagMatrix will check"), summary),
       errorHost,
-      h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } }, save,
-        h("button.btn", { type: "button", onclick: () => toJsonMode(!model.jsonMode) }, model.jsonMode ? "Back to the step builder" : "Paste JSON instead"))));
+      h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+        save,
+        h("button.btn", { type: "button", onclick: () => toJsonMode(!model.jsonMode) }, model.jsonMode ? "Back to step builder" : "Paste JSON instead"))));
   renderBuilder();
   return root;
 }

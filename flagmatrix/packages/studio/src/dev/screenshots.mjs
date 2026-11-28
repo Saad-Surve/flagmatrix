@@ -81,12 +81,12 @@ for (const size of ["desktop", "mobile"]) {
     await waitText(page, "Review what will be tested");
     await shoot("08-matrix-review", { full: true });
     await page.getByRole("button", { name: /^Run \d+ versions$/ }).click();
-    await page.locator(".tile .state.pass").nth(2).waitFor({ timeout: 15000 });
+    await page.locator(".m-cell-state.pass").nth(2).waitFor({ timeout: 15000 });
     await shoot("09-run-in-progress", { full: true });
-    await page.getByRole("heading", { name: /versions? failed/ }).waitFor();
+    await page.getByRole("button", { name: "Run again" }).waitFor({ timeout: 15000 });
     await sleep(400);
     await shoot("10-run-finished-with-failure", { full: true });
-    await page.locator(".tile.fail").first().click();
+    await page.locator(".m-cell.is-fail").first().click();
     await page.locator(".drawer .big-shot img").waitFor();
     await sleep(500);
     await shoot("11-failure-drawer");
@@ -95,13 +95,13 @@ for (const size of ["desktop", "mobile"]) {
   }, { stepDelayMs: 420 });
 
   await scenario("app", size, async ({ f, page, shoot }) => {
-    await page.goto(f.url); await waitText(page, "Latest result");
+    await page.goto(f.url); await waitText(page, "Latest run:");
     await shoot("12-app-home", { full: true });
     await page.goto(`${f.url}/#/app/acme-shop/history`); await waitText(page, "Run history");
     await shoot("13-history");
     await page.goto(`${f.url}/#/app/acme-blog`); await waitText(page, "Next: describe what a visitor does");
     await shoot("14-app-needs-flow");
-    await page.goto(`${f.url}/#/app/acme-shop/run/old1`); await page.getByRole("heading", { name: /versions? failed/ }).waitFor();
+    await page.goto(`${f.url}/#/app/acme-shop/run/old1`); await page.getByRole("button", { name: "Run again" }).waitFor();
     await shoot("15-saved-run", { full: true });
   });
 }
