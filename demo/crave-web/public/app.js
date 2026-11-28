@@ -6,6 +6,9 @@
   let quotePromise = Promise.resolve(null);
   let quoteState = { status: "idle" }; // idle | pricing | ok | error
   let selectedPayIndex = 0;
+  let checkoutOpener = null;
+  let btsOpener = null;
+  let monoLoaded = false;
 
   // ---- Flagsmith browser SDK: records the checkout_flow exposure and the order_placed metric.
   // Inside a FlagMatrix tile these requests are rerouted to the Safe Shim and quarantined.
@@ -236,17 +239,66 @@
     }
   }
 
+  function ensureMonoFont() {
+    if (monoLoaded) return;
+    monoLoaded = true;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap";
+    document.head.appendChild(link);
+  }
+
+  function focusablesIn(container) {
+    if (!container) return [];
+    const selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return [...container.querySelectorAll(selector)].filter((el) => {
+      if (el.closest("[hidden]")) return false;
+      const cs = getComputedStyle(el);
+      return cs.display !== "none" && cs.visibility !== "hidden";
+    });
+  }
+
+  function trapTab(e, container) {
+    const items = focusablesIn(container);
+    if (!items.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   function closeBts() {
+    if ($("bts-drawer").hidden) return;
     $("bts-drawer").hidden = true;
     $("bts-backdrop").hidden = true;
     $("bts-toggle").setAttribute("aria-expanded", "false");
+    const opener = btsOpener;
+    btsOpener = null;
+    if (opener && opener.isConnected) opener.focus();
   }
 
   function openBts() {
+    ensureMonoFont();
+    if ($("bts-drawer").hidden) btsOpener = document.activeElement;
     $("bts-drawer").hidden = false;
     $("bts-backdrop").hidden = false;
     $("bts-toggle").setAttribute("aria-expanded", "true");
     $("bts-close").focus();
+  }
+
+  function setPageInert(on) {
+    document.querySelector(".topbar")?.toggleAttribute("inert", on);
+    document.querySelector(".page-wrap")?.toggleAttribute("inert", on);
   }
 
   function openCheckout() {
@@ -254,14 +306,27 @@
     clearTimeout(toast.timer);
     $("toast").classList.remove("show");
     closeBts();
+    checkoutOpener = document.activeElement;
+    document.body.classList.remove("order-confirmed");
+    setPageInert(true);
     $("checkout").classList.add("open");
     $("checkout-body").hidden = false;
     $("order-confirmed").hidden = true;
     renderCheckout();
+    const panel = $("checkout").querySelector(".panel");
+    const first = focusablesIn(panel)[0] ?? $("close-checkout");
+    first?.focus();
   }
 
   function closeCheckout() {
     $("checkout").classList.remove("open");
+    $("order-confirmed").hidden = true;
+    document.body.classList.remove("order-confirmed");
+    setPageInert(false);
+    const opener = checkoutOpener;
+    checkoutOpener = null;
+    if (opener && opener.isConnected && !opener.disabled) opener.focus();
+    else document.querySelector("[data-plus]")?.focus();
   }
 
   async function placeOrder() {
@@ -293,8 +358,13 @@
       }
       $("order-id").textContent = `#${data.orderId}`;
       $("order-eta").textContent = `${data.etaMins} min`;
+      cart.clear();
+      quoteState = { status: "idle" };
+      renderCart();
+      document.body.classList.add("order-confirmed");
       $("checkout-body").hidden = true;
       $("order-confirmed").hidden = false;
+      $("confirmed-done")?.focus();
     } catch {
       place.disabled = false;
       renderCheckout();
@@ -367,8 +437,23 @@
     if (e.key === "Escape") {
       if (!$("bts-drawer").hidden) closeBts();
       else if ($("checkout").classList.contains("open")) closeCheckout();
+    } else if (e.key === "Tab") {
+      if (!$("bts-drawer").hidden) trapTab(e, $("bts-drawer"));
+      else if ($("checkout").classList.contains("open")) trapTab(e, $("checkout").querySelector(".panel"));
     }
   });
+
+  const chipsEl = $("chips");
+  const chipsWrapEl = $("chips-wrap");
+  function updateChipScroll() {
+    if (!chipsEl || !chipsWrapEl) return;
+    const canScroll = chipsEl.scrollWidth > chipsEl.clientWidth + 2;
+    const atEnd = chipsEl.scrollLeft + chipsEl.clientWidth >= chipsEl.scrollWidth - 2;
+    chipsWrapEl.classList.toggle("can-scroll", canScroll && !atEnd);
+  }
+  chipsEl?.addEventListener("scroll", updateChipScroll, { passive: true });
+  window.addEventListener("resize", updateChipScroll, { passive: true });
+  updateChipScroll();
 
   renderCart();
 })();

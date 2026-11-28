@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,6 +90,14 @@ async function quote(req, res) {
   return send(res, result.status === 422 ? 422 : 502, { error: result.error, message: result.message }, "application/json");
 }
 
+const ORDER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+function makeOrderId(length = 6) {
+  let id = "";
+  for (let i = 0; i < length; i++) id += ORDER_ALPHABET[randomInt(ORDER_ALPHABET.length)];
+  return id;
+}
+
 async function order(req, res) {
   const result = await priceCart(req, await readJson(req));
   if (!result.ok) {
@@ -97,7 +105,7 @@ async function order(req, res) {
     return send(res, result.status === 422 ? 422 : 502, { error: result.error, message: result.message }, "application/json");
   }
   if (!result.quote.total) return send(res, 400, { error: "empty_cart", message: "Your cart is empty" }, "application/json");
-  const orderId = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const orderId = makeOrderId();
   return send(res, 201, { ok: true, orderId, total: result.quote.total, etaMins: result.quote.etaMins }, "application/json");
 }
 

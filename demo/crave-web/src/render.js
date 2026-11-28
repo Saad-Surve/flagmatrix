@@ -79,7 +79,7 @@ function renderBehindTheScenesDrawer(bts) {
       </div>
       <p>Live feature flags and segments shaping this screen right now.</p>
     </div>
-    <button class="bts-close" id="bts-close" aria-label="Close behind the scenes panel">×</button>
+    <button class="btn secondary btn-sm bts-close" id="bts-close" type="button" aria-label="Close behind the scenes panel">×</button>
   </div>
   <div class="bts-scroll">
     <section class="bts-section">
@@ -153,9 +153,9 @@ export function renderPage({ config, eta, clientConfig }) {
           <div class="dish-foot">
             <strong class="dish-price">₹${item.price}</strong>
             <div class="stepper" data-item="${i}">
-              <button class="step minus" aria-label="Remove one ${esc(item.name)}" data-minus="${i}" hidden>−</button>
+              <button class="btn secondary btn-sm step minus" type="button" aria-label="Remove one ${esc(item.name)}" data-minus="${i}" hidden>−</button>
               <span class="qty" data-qty="${i}" hidden>0</span>
-              <button class="step plus" data-testid="add-to-cart-${i}" data-plus="${i}" aria-label="Add ${esc(item.name)} to cart">
+              <button class="btn secondary btn-sm step plus" type="button" data-testid="add-to-cart-${i}" data-plus="${i}" aria-label="Add ${esc(item.name)} to cart">
                 <span class="plus-glyph">+</span><span class="plus-word">Add</span>
               </button>
             </div>
@@ -181,9 +181,9 @@ export function renderPage({ config, eta, clientConfig }) {
          <span class="loyalty-spark" aria-hidden="true">${ICON_SPARK}</span>
          <div class="loyalty-copy">
            <strong>Crave Pro: free delivery, zero surge &amp; 10% off</strong>
-           <span>30-day free trial for metro customers · cancel anytime</span>
+           <span>30-day free trial · cancel anytime</span>
          </div>
-         <button class="loyalty-cta" id="try-pro-btn" type="button" aria-label="Switch to Crave Pro preview">Try Pro</button>
+         <button class="btn secondary btn-md loyalty-cta" id="try-pro-btn" type="button" aria-label="Switch to Crave Pro preview">Try Pro</button>
        </aside>`
     : "";
 
@@ -199,7 +199,7 @@ export function renderPage({ config, eta, clientConfig }) {
   <title>Crave Kitchen — Indiranagar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body class="flow-${esc(flow)}">
@@ -216,7 +216,7 @@ export function renderPage({ config, eta, clientConfig }) {
           ${Object.entries(PERSONAS).map(([id, p]) => `<option value="${id}"${id === config.personaId ? " selected" : ""}>${esc(p.label)}</option>`).join("")}
         </select>
       </label>
-      <button class="bts-btn" id="bts-toggle" type="button" aria-label="Behind the scenes" aria-expanded="false" aria-controls="bts-drawer">
+      <button class="btn secondary btn-md bts-btn" id="bts-toggle" type="button" aria-label="Behind the scenes" aria-expanded="false" aria-controls="bts-drawer">
         ${ICON_SLIDERS}
         <span class="bts-label-full">Behind the scenes</span>
         <span class="bts-label-short">Flags</span>
@@ -246,7 +246,7 @@ export function renderPage({ config, eta, clientConfig }) {
         <div class="live-cell">
           <span class="live-k">Checkout test</span>
           <strong class="live-v">${esc(copy.modeLabel)}</strong>
-          <button type="button" class="why-link" data-open-bts>See why flags chose this</button>
+          <button type="button" class="btn quiet why-link" data-open-bts>See why flags chose this</button>
         </div>
       </div>
     </div>
@@ -268,8 +268,10 @@ export function renderPage({ config, eta, clientConfig }) {
           <h2>Today’s menu</h2>
           <p>8 dishes prepared fresh on order · prices in INR</p>
         </div>
-        <div class="chips" role="tablist" aria-label="Menu categories">
-          ${categories.map((c, i) => `<button class="chip${i === 0 ? " on" : ""}" type="button" role="tab" aria-selected="${i === 0 ? "true" : "false"}" data-chip="${esc(c)}">${esc(c)}</button>`).join("")}
+        <div class="chips-wrap" id="chips-wrap">
+          <div class="chips" id="chips" role="tablist" aria-label="Menu categories">
+            ${categories.map((c, i) => `<button class="btn secondary btn-sm chip${i === 0 ? " on" : ""}" type="button" role="tab" aria-selected="${i === 0 ? "true" : "false"}" data-chip="${esc(c)}">${esc(c)}</button>`).join("")}
+          </div>
         </div>
       </div>
       <div class="menu-grid">${cards}</div>
@@ -304,7 +306,7 @@ export function renderPage({ config, eta, clientConfig }) {
         </div>
       </div>
 
-      <button class="btn primary checkout-cta" type="button" data-testid="open-checkout" aria-label="${esc(copy.cta)}" disabled>
+      <button class="btn primary btn-lg checkout-cta" type="button" data-testid="open-checkout" aria-label="${esc(copy.cta)}" disabled>
         <span class="cta-desktop">${esc(copy.cta)}</span>
         <span class="cta-mobile">${esc(copy.mobileCta)}</span>
       </button>
@@ -317,7 +319,7 @@ ${loyalty}
 <div class="shade${express ? " express" : ""}" id="checkout">
   <section class="panel${express ? " express" : ""}" role="dialog" aria-modal="true" aria-label="Checkout">
     ${express ? `<div class="sheet-handle" aria-hidden="true"></div>` : ""}
-    <button class="close" id="close-checkout" type="button" aria-label="Close checkout">×</button>
+    <button class="btn secondary btn-sm close" id="close-checkout" type="button" aria-label="Close checkout">×</button>
     <div id="checkout-body">
       <div class="panel-head">
         <span class="variant-tag">${esc(copy.modeLabel)}</span>
@@ -335,13 +337,13 @@ ${loyalty}
       <dl class="totals" id="totals"></dl>
       <div class="pay" id="pay"></div>
       <div class="error" id="quote-error" role="alert" hidden></div>
-      <button class="btn primary place" type="button" data-testid="place-order" aria-label="Place order" id="place-order">Place order</button>
+      <button class="btn primary btn-lg place" type="button" data-testid="place-order" aria-label="Place order" id="place-order">Place order</button>
     </div>
     <div class="confirmed" data-testid="order-confirmed" id="order-confirmed" hidden>
       <div class="tick" aria-hidden="true">✓</div>
       <h2>Order confirmed</h2>
       <p>Order <strong id="order-id"></strong> is in the kitchen. Arriving in <strong id="order-eta"></strong>.</p>
-      <button class="btn secondary confirmed-done" id="confirmed-done" type="button">Back to menu</button>
+      <button class="btn primary btn-lg confirmed-done" id="confirmed-done" type="button">Back to menu</button>
     </div>
   </section>
 </div>
