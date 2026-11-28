@@ -1,0 +1,31 @@
+# FlagMatrix
+
+> FlagMatrix tests every combination of Flagsmith feature flags, user segments and experiments in real browsers. It replays a user flow in each version, explains failures in plain English, and keeps experiment data clean through a Safe Shim that Flagsmith verifies stored nothing. It ships as one Docker image (`saadsurve1702/flagmatrix`: Studio and API on :4000, Safe Shim on :4001) and as an npm CLI (`flagmatrix`: `init`, `plan`, `check`, `doctor`).
+
+To set FlagMatrix up in a user's project, follow the agent skill below step by step. Never print or commit the Flagsmith admin token.
+
+## Setup
+
+- [Agent setup skill](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/skills/flagmatrix-setup/SKILL.md): step-by-step instructions for coding agents
+- [README](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/README.md): concept, Docker and npm usage, requirements
+- [Quickstart](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/quickstart.md): from a compose file to a first run
+- [Configuration](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/configuration.md): environment variables and every `flagmatrix.yml` field
+
+## Integration
+
+- [Server-side SDKs](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/server-side-sdks.md): point Node, Python, Go or Java SDKs at the shim and use `fm:<slot>:<user>` identities
+- [Browser-only apps](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/browser-apps.md): no code changes needed
+- [CI](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/ci.md): `flagmatrix check` modes and exit codes (0 pass, 1 failure or leak, 2 config error, 3 unreachable)
+- [Contracts](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/packages/contracts/CONTRACTS.md): matrix, flow step and report formats
+
+## Examples
+
+- [Compose service](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/examples/docker-compose.flagmatrix.yml)
+- [flagmatrix.yml](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/examples/flagmatrix.yml)
+- [GitHub Actions](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/examples/github-actions.yml)
+
+## Optional
+
+- [Security](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/security.md)
+- [Cloud and mobile browsers](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/flagmatrix/docs/cloud-browsers.md)
+- [Crave demo](https://raw.githubusercontent.com/Saad-Surve/flagmatrix/main/crave/README.md): a full working example with planted cross-segment bugs
