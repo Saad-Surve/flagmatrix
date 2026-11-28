@@ -1,6 +1,6 @@
 {
   "name": "flagmatrix",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Test every combination of your Flagsmith flags, segments and experiments in real browsers, without touching experiment data.",
   "license": "MIT",
   "type": "module",

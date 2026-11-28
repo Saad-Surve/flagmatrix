@@ -1,0 +1,11 @@
+{$SITE_DOMAIN} {
+  reverse_proxy flagmatrix:4000
+}
+
+crave.{$SITE_DOMAIN} {
+  reverse_proxy crave-web:3000
+}
+
+flagsmith.{$SITE_DOMAIN} {
+  reverse_proxy flagsmith:8000
+}
