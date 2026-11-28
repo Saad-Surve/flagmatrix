@@ -26,33 +26,7 @@ Crave has three ways of reading flags, and FlagMatrix has to keep all three hone
 
 ## Architecture
 
-```
-                   browser (real user, or a FlagMatrix tile)
-                      |                          \
-                      | HTML + /api/quote         \ Flagsmith JS SDK (exposure, order_placed)
-                      v                            \  rerouted to the shim only inside tiles
-              +--------------+                      \
-              |  crave-web   |  Node 22, SSR         \
-              |   :3000      |                        \
-              +--------------+                         \
-                 |        |  POST /quote                 \
-  flagsmith-nodejs        |  {identity: fm:<slot>:<user>,  \
-  (identity fm:<slot>:u)  |   cart, checkoutFlow}           \
-                 |        v                                  \
-                 |   +---------------+                        \
-                 |   | crave-pricing |  Java 21               \
-                 |   |    :8080      |                         \
-                 |   +---------------+                          \
-                 |        | flagsmith-java-client                \
-                 v        v                                       v
-              +--------------------------------+          +---------------+
-              | FlagMatrix  Safe Shim  :4001   |--------->|   Flagsmith   |
-              | (ordinary traffic passes thru) |          |     :8000     |
-              +--------------------------------+          +---------------+
-              | FlagMatrix  Studio     :4000   |  admin API + webhook  ^
-              | Playwright tiles, report, CLI  |-----------------------+
-              +--------------------------------+
-```
+![Crave architecture](docs/architecture.png)
 
 ## Flags and segments (seeded, idempotent)
 

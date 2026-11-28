@@ -47,24 +47,9 @@ Open <http://localhost:4000>. The Studio checks the Flagsmith connection, lets y
 
 ## How it works
 
-```
-                 ┌────────────────────── flagmatrix container ──────────────────────┐
-                 │                                                                  │
-  Studio / CLI ──┼─▶ FlagMatrix server :4000 ── Playwright (isolated contexts) ──┐  │
-  (you, CI)      │      │  reads flags, segments, experiments                    │  │
-                 │      ▼                                                        ▼  │
-                 │   Flagsmith admin API                              your app (per version)
-                 │      ▲                                                  │        │
-                 │      │ verifies 0 identities, 0 events          browser SDK / server SDK
-                 │      │                                                  │        │
-                 │   Safe Shim :4001 ◀────────────────────────────────────┘        │
-                 │      │ forces transient identity + flag variants,               │
-                 │      │ strips metadata.experiment, blocks event batches,        │
-                 │      │ 409 for unknown slots                                    │
-                 └──────┼───────────────────────────────────────────────────────────┘
-                        ▼
-                   Flagsmith API (real segment evaluation, nothing stored)
-```
+![Architecture](docs/images/architecture.png)
+
+<sub>Diagram source: [`docs/diagrams/draw.py`](docs/diagrams/draw.py) ([diagrams](https://diagrams.mingrammer.com/)).</sub>
 
 - Each version is a "slot". Browser-only apps need no changes: the runner reroutes SDK traffic to the shim. Server-side SDKs point at the shim and build the identity `fm:<slot>:<user>` when the request carries the `fm_slot` cookie.
 - Non-preview traffic passes through the shim untouched.
