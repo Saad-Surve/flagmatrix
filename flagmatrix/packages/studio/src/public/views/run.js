@@ -429,7 +429,7 @@ export async function runView(ctx, { id, runId }) {
         h("div.big-shot", { class: vp.isMobile ? "phone" : "", style: { aspectRatio: `${vp.width} / ${vp.height}` } },
           h("img", { src: shotUrl, alt: f ? "Screenshot when this version failed" : "Latest screenshot of this version" }),
           outlines),
-        outlines.length ? h("figcaption.evidence-label", h("span", { "aria-hidden": "true" }), coveringElement ? `Covering element outlined: ${coveringElement}` : "Covering element outlined") : null)
+        outlines.length ? h("figcaption.evidence-label", h("span", { "aria-hidden": "true" }), coveringElement ? `Covering element outlined: ${coveringElement}` : "Failing element outlined") : null)
         : h("p.muted.small", data.status === "queued" || data.status === "running" ? "A screenshot will appear after the first step." : "No screenshot was captured."),
       myImpacts.length ? h("div.meta-line-detail", myImpacts.map((i) => h("div",
         h("strong", `Effect on ${i.experimentName}: `), impactText(i, personaDescriptions)))) : null,

@@ -1,7 +1,7 @@
 {
   "name": "flagmatrix",
-  "version": "0.1.1",
-  "description": "Test every combination of your Flagsmith flags, segments and experiments in real browsers, without touching experiment data.",
+  "version": "1.0.0",
+  "description": "Find the bugs hiding between your feature flags. Tests every Flagsmith flag, segment and A/B variant combination of your web app in real browsers, without polluting your experiment data.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -18,9 +18,16 @@
   "keywords": [
     "flagsmith",
     "feature-flags",
+    "feature-toggles",
+    "a-b-testing",
+    "experimentation",
+    "segments",
     "testing",
+    "e2e",
+    "qa",
     "playwright",
-    "experiments"
+    "ci",
+    "cli"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/bundle.mjs",
@@ -44,7 +51,7 @@
     "url": "git+https://github.com/Saad-Surve/flagmatrix.git",
     "directory": "flagmatrix/packages/cli"
   },
-  "homepage": "https://github.com/Saad-Surve/flagmatrix/tree/main/flagmatrix#readme",
+  "homepage": "https://github.com/Saad-Surve/flagmatrix#readme",
   "bugs": {
     "url": "https://github.com/Saad-Surve/flagmatrix/issues"
   }

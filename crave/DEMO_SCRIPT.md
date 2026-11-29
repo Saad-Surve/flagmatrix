@@ -4,11 +4,11 @@ About three minutes, in four acts: **the app → the flags behind it → the pro
 
 | | Local | Hosted |
 | :--- | :--- | :--- |
-| Crave | http://localhost:3000 | https://crave.3-107-157-219.sslip.io |
-| Flagsmith | http://localhost:8000 | https://flagsmith.3-107-157-219.sslip.io |
-| FlagMatrix Studio | http://localhost:4000 | https://3-107-157-219.sslip.io |
+| Crave | http://localhost:3000 | https://crave.flagmatrix.duckdns.org |
+| Flagsmith | http://localhost:8000 | https://flagsmith.flagmatrix.duckdns.org |
+| FlagMatrix Studio | http://localhost:4000 | https://flagmatrix.duckdns.org |
 
-Flagsmith login: `admin@flagmatrix.local`, password `flagmatrix-demo` locally (hosted: see `FLAGSMITH_ADMIN_PASSWORD` in the server's `.env`). Studio password (hosted only): `FLAGMATRIX_STUDIO_TOKEN`, any user name.
+Flagsmith login: `admin@flagmatrix.local`, password `flagmatrix-demo` locally (hosted: see `FLAGSMITH_ADMIN_PASSWORD` in the server's `.env`). Studio password (hosted only): none while the hackathon is judged (`FLAGMATRIX_STUDIO_TOKEN` is empty in the server's `.env`; the previous value is in `.env.with-studio-token.bak`). Otherwise `FLAGMATRIX_STUDIO_TOKEN`, any user name.
 
 ## Before recording
 

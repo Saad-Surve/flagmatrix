@@ -1,19 +1,34 @@
 # flagmatrix
 
-Test every combination of your [Flagsmith](https://flagsmith.com) flags, segments and experiments in real browsers, and prove that no test data reached your experiments.
+**Find the bugs hiding between your feature flags.**
 
-FlagMatrix builds a matrix of **versions of your app** ("free-plan users in metro cities who get the *Express sheet* checkout"), replays a click-through flow on each one in a real browser, and tells you which versions are broken. Preview traffic goes through the **Safe Shim**, which forces flag values without recording exposures, so your A/B test data stays clean. After each run FlagMatrix asks Flagsmith itself and reports **"No test data reached your experiment"**, or fails the run.
+[![npm](https://img.shields.io/npm/v/flagmatrix?logo=npm&color=cb3837)](https://www.npmjs.com/package/flagmatrix)
+[![Docker pulls](https://img.shields.io/docker/pulls/saadsurve1702/flagmatrix?logo=docker&logoColor=white)](https://hub.docker.com/r/saadsurve1702/flagmatrix)
+[![License: MIT](https://img.shields.io/npm/l/flagmatrix?color=blue)](https://github.com/Saad-Surve/flagmatrix/blob/main/LICENSE)
+[![Live demo](https://img.shields.io/badge/live_demo-flagmatrix.duckdns.org-1d4ed8)](https://flagmatrix.duckdns.org)
 
-This package is the command-line client. It needs:
+## What is this?
 
-- Node.js 22 or newer
-- a Flagsmith (self-hosted or cloud) and an **admin API token**
-- the FlagMatrix container, or just its Safe Shim, running next to your app (for server-side SDKs; browser-only apps need no changes)
+If your app uses feature flags, you don't ship one app. Two on/off flags already make four versions, and every customer segment and A/B test multiplies that. Nobody clicks through them all, so bugs slip through where two flags meet: a banner that only free users see covering a button that only one checkout variant has.
+
+FlagMatrix reads your flags, segments and experiments from [Flagsmith](https://flagsmith.com), opens **every version of your app in a real browser**, clicks through your key flow (for example *add to cart → checkout → place order*) and tells you, in one plain sentence, which versions break and why. It does this **without polluting your A/B test data**, and afterwards asks Flagsmith to prove that nothing was recorded.
+
+**See it working:** the [live demo](https://flagmatrix.duckdns.org) runs 13 versions of a sample shop and finds both planted bugs in about ten seconds.
+
+## This package
+
+This is the command-line tool, for engineers and CI pipelines. Most teams also run the FlagMatrix Docker image (`saadsurve1702/flagmatrix`), which adds a web UI and the Safe Shim; see the [main README](https://github.com/Saad-Surve/flagmatrix#readme).
+
+You need:
+
+- Node.js 22 or newer;
+- Flagsmith (self-hosted or cloud) and an **admin API token**;
+- the FlagMatrix container, or just its Safe Shim, next to your app if your backend reads flags. Browser-only apps need no code changes.
 
 ```sh
 npm install --save-dev flagmatrix
 npx playwright install chromium     # once, unless you use a remote browser or FLAGMATRIX_CHROMIUM_PATH
-npx flagmatrix doctor
+npx flagmatrix doctor               # checks your setup and tells you what is missing
 ```
 
 ## Quick start
@@ -67,7 +82,7 @@ npx flagmatrix check --config flagmatrix.yml --app shop
 
 ## Configuration
 
-Precedence: **flag > environment variable > `flagmatrix.yml` > default.** The file is looked up at `--config`, `$FLAGMATRIX_CONFIG`, `/config/flagmatrix.yml`, then `./flagmatrix.yml`; it is optional. `${VAR}` and `${VAR:-default}` are replaced in string values. Invalid files fail with every problem listed, e.g. `flagmatrix.yml: apps[0].url: must be a URL (got "shop:3000")`. See [`examples/flagmatrix.yml`](https://github.com/saadsurve1702/flagmatrix/blob/main/flagmatrix/examples/flagmatrix.yml).
+Precedence: **flag > environment variable > `flagmatrix.yml` > default.** The file is looked up at `--config`, `$FLAGMATRIX_CONFIG`, `/config/flagmatrix.yml`, then `./flagmatrix.yml`; it is optional. `${VAR}` and `${VAR:-default}` are replaced in string values. Invalid files fail with every problem listed, e.g. `flagmatrix.yml: apps[0].url: must be a URL (got "shop:3000")`. See [`examples/flagmatrix.yml`](https://github.com/Saad-Surve/flagmatrix/blob/main/flagmatrix/examples/flagmatrix.yml).
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
@@ -87,4 +102,4 @@ Precedence: **flag > environment variable > `flagmatrix.yml` > default.** The fi
 
 ## What FlagMatrix does not do
 
-It never writes to your Flagsmith. Preview users are transient identities; events are dropped by the shim; the post-run check reads (and only reads) the admin API.
+It never writes your flags, segments or experiments. The only thing it ever writes to Flagsmith is its own webhook, and only when you turn on automatic re-runs. Preview users are transient identities; events are dropped by the shim; the post-run check reads (and only reads) the admin API.

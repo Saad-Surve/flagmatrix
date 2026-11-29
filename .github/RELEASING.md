@@ -5,7 +5,8 @@ Every merge to `main` runs [`workflows/release.yml`](workflows/release.yml):
 1. **CI** — the full [`ci.yml`](workflows/ci.yml) (Node packages, Java shim, Docker smoke test, demo end-to-end). Nothing ships if it fails.
 2. **Docker Hub** — `flagmatrix/` is built for `linux/amd64` and `linux/arm64` and pushed as `<user>/flagmatrix:latest`, `:<version>` and `:sha-<commit>`.
 3. **npm** — `flagmatrix@<version>` is published (with provenance once the repo is public; npm rejects provenance from private repos), **only if that version isn't on npm yet**. To ship a new CLI, bump `version` in `flagmatrix/packages/cli/package.json` in your PR (the Docker `:<version>` tag follows the same number).
-4. **AWS** — the commit is bundled to S3 and [`crave/deploy/aws/deploy.sh`](../crave/deploy/aws/deploy.sh) runs on the EC2 instance through SSM with the image from step 2, then the public demo is smoke-tested (Studio answers and asks for its password).
+4. **GitHub release** — when step 3 published a new version, a `v<version>` release is created with install links for npm, Docker, the Claude Code plugin and the agent skill.
+5. **AWS** — the commit is bundled to S3 and [`crave/deploy/aws/deploy.sh`](../crave/deploy/aws/deploy.sh) runs on the EC2 instance through SSM with the image from step 2, then the public demo is smoke-tested (the Studio answers: 401 when it has a password, 200 when it is open). The demo's domain is `SITE_DOMAIN` in the server's `.env` (currently `flagmatrix.duckdns.org` on an Elastic IP); `deploy.sh` keeps it.
 
 No long-lived credentials are stored for npm or AWS: npm uses Trusted Publishing and AWS uses GitHub OIDC. Only the Docker Hub token is a secret.
 

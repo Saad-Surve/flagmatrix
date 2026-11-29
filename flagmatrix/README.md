@@ -32,7 +32,7 @@ services:
       FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
       FLAGSMITH_ADMIN_TOKEN_FILE: /run/secrets/flagsmith_admin_token
     secrets: [flagsmith_admin_token]
-    ports: ["127.0.0.1:4000:4000", "4001:4001"]
+    ports: ["127.0.0.1:4000:4000", "127.0.0.1:4001:4001"]
     volumes: ["flagmatrix-data:/data"]
 
 secrets:

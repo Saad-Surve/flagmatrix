@@ -1,6 +1,6 @@
 {
   "name": "flagmatrix",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Set up FlagMatrix in a project that uses self-hosted Flagsmith, then test every flag, segment and experiment combination in real browsers.",
   "author": {
     "name": "Saad Surve",
