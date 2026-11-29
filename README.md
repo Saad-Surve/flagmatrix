@@ -13,15 +13,18 @@ Test every combination of your [Flagsmith](https://github.com/Flagsmith/flagsmit
 [![License: MIT](https://img.shields.io/github/license/Saad-Surve/flagmatrix?color=blue)](LICENSE)
 <br>
 [![Live demo](https://img.shields.io/badge/live_demo-flagmatrix.duckdns.org-1d4ed8)](https://flagmatrix.duckdns.org)
+[![Demo video](https://img.shields.io/badge/demo_video-YouTube-ff0000?logo=youtube&logoColor=white)](https://youtu.be/vOGzxPKE1lE)
 [![Agent skill](https://img.shields.io/badge/agent_skill-skills.sh-111111)](https://skills.sh/saad-surve/flagmatrix/flagmatrix-setup)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-d97757?logo=claude&logoColor=white)](#ai-agent-let-your-coding-agent-do-the-setup)
 [![Built with Flagsmith](https://img.shields.io/badge/built_for-self--hosted_Flagsmith-7b51fb)](https://github.com/Flagsmith/flagsmith)
 
-**[Live demo](https://flagmatrix.duckdns.org)** · [Quickstart](flagmatrix/docs/quickstart.md) · [Docker image](https://hub.docker.com/r/saadsurve1702/flagmatrix) · [npm CLI](https://www.npmjs.com/package/flagmatrix) · [Docs](flagmatrix/docs/quickstart.md)
+**[Live demo](https://flagmatrix.duckdns.org)** · **[Demo video](https://youtu.be/vOGzxPKE1lE)** · [Quickstart](flagmatrix/docs/quickstart.md) · [Docker image](https://hub.docker.com/r/saadsurve1702/flagmatrix) · [npm CLI](https://www.npmjs.com/package/flagmatrix) · [Docs](flagmatrix/docs/quickstart.md)
 
 </div>
 
 ![FlagMatrix Studio: every customer type × every checkout variant, two broken combinations found](flagmatrix/docs/images/studio.png)
+
+▶ **[Watch the demo video (2:48)](https://youtu.be/vOGzxPKE1lE)**: the problem, the Crave demo finding both planted bugs, and how it works.
 
 ## Try it live
 
@@ -29,6 +32,7 @@ No install, no sign-in. Open the **[FlagMatrix Studio](https://flagmatrix.duckdn
 
 | | |
 | :--- | :--- |
+| Demo video | https://youtu.be/vOGzxPKE1lE |
 | FlagMatrix Studio | https://flagmatrix.duckdns.org |
 | Crave, the demo app | https://crave.flagmatrix.duckdns.org (switch **Viewing as** to become a different customer) |
 | Self-hosted Flagsmith behind it | https://flagsmith.flagmatrix.duckdns.org |
