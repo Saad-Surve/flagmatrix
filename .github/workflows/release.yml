@@ -104,6 +104,36 @@ jobs:
           for i in $(seq 1 40); do npm view "flagmatrix@${{ needs.version.outputs.version }}" version && exit 0; sleep 15; done
           echo "flagmatrix@${{ needs.version.outputs.version }} did not appear on npm"; exit 1
 
+  github-release:
+    name: GitHub release
+    needs: [npm, docker, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the tag and the release
+    steps:
+      - name: Create release v${{ needs.version.outputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/flagmatrix
+          DEMO: ${{ vars.DEMO_URL }}
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "v$VERSION already released"; exit 0; }
+          cat > notes.md <<EOF
+          ## Install
+
+          | | |
+          | :--- | :--- |
+          | npm | \`npx flagmatrix@$VERSION --help\` · [npmjs.com/package/flagmatrix](https://www.npmjs.com/package/flagmatrix/v/$VERSION) |
+          | Docker | \`docker pull $IMAGE:$VERSION\` · [Docker Hub](https://hub.docker.com/r/$IMAGE/tags) |
+          | Claude Code | \`/plugin marketplace add $GITHUB_REPOSITORY\` then \`/plugin install flagmatrix@flagmatrix\` |
+          | Any coding agent | \`npx skills add $GITHUB_REPOSITORY --skill flagmatrix-setup\` |
+
+          Live demo: $DEMO
+          EOF
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FlagMatrix $VERSION" --notes-file notes.md --generate-notes --latest
+
   deploy:
     name: Deploy demo to AWS
     needs: [docker, version]
@@ -147,7 +177,8 @@ jobs:
           for i in $(seq 1 40); do
             h=$(curl -s -o /dev/null -w '%{http_code}' "$url/health"); r=$(curl -s -o /dev/null -w '%{http_code}' "$url/")
             echo "health=$h studio=$r"
-            if [ "$h" = 200 ] && [ "$r" = 401 ]; then exit 0; fi   # 401 = Studio up and password-protected
+            # 401 = Studio up and password-protected; 200 = Studio up and open (no FLAGMATRIX_STUDIO_TOKEN, e.g. while judges review the demo)
+            if [ "$h" = 200 ] && { [ "$r" = 401 ] || [ "$r" = 200 ]; }; then exit 0; fi
             sleep 10
           done
           exit 1

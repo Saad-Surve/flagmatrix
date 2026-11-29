@@ -7,14 +7,14 @@
   },
   "metadata": {
     "description": "Claude Code plugins for FlagMatrix, which tests every Flagsmith flag, segment and experiment combination of a web app in real browsers.",
-    "version": "0.1.1"
+    "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "flagmatrix",
       "source": "./",
       "description": "Set up FlagMatrix in a project that uses self-hosted Flagsmith: adds the service, writes flagmatrix.yml, wires backend SDKs to the Safe Shim, then runs doctor, plan and check.",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "author": {
         "name": "Saad Surve",
         "url": "https://github.com/Saad-Surve"

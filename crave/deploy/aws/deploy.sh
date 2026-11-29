@@ -33,6 +33,8 @@ if [ ! -f .env ]; then
 fi
 # Older .env files predate these keys; add any that are missing without touching the rest.
 grep -q '^FLAGSMITH_ADMIN_PASSWORD=' .env || (umask 077; echo "FLAGSMITH_ADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')" >> .env)
+# The domain lives in .env, so a custom one (e.g. flagmatrix.duckdns.org) survives redeploys.
+D="$(sed -n 's/^SITE_DOMAIN=//p' .env)"
 chmod 644 docker-compose.aws.yml Caddyfile.aws
 # Public URLs for the app config.
 sed -e "s|publicUrl: http://localhost:3000|publicUrl: https://crave.$D|" \
