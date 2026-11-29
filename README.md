@@ -33,6 +33,62 @@ No install, no sign-in. Open the **[FlagMatrix Studio](https://flagmatrix.duckdn
 | Crave, the demo app | https://crave.flagmatrix.duckdns.org (switch **Viewing as** to become a different customer) |
 | Self-hosted Flagsmith behind it | https://flagsmith.flagmatrix.duckdns.org |
 
+## Track 03 at a glance
+
+| | |
+| :--- | :--- |
+| **Track** | 03 · Build on Open Source Flagsmith |
+| **Problem** | Flags, segments and A/B tests multiply into versions nobody tests; bugs hide where flags meet, and testing with real accounts pollutes experiments |
+| **What we built** | A testing add-on for self-hosted Flagsmith: one Docker service with a Studio and Playwright runner (Node) and a Safe Shim proxy (Java 21), plus an npm CLI and an agent skill |
+| **How Flagsmith runs** | Self-hosted Flagsmith 2.295.2 on Docker Compose (Postgres, API, task processor). `docker compose up` in [`crave/`](crave/README.md) builds a fully seeded Flagsmith from a clean clone; the same stack runs on AWS EC2 behind Caddy HTTPS |
+| **Flagsmith depth** | Admin API (11 read endpoints, plus webhook registration), transient identities, segments with priorities and overrides, multivariate flags, JSON remote config, a running A/B/C experiment, the Experimentation event counter, signed environment webhooks, and three SDKs. [Details below.](#how-flagsmith-is-used) |
+| **Proof it's safe** | After every run, FlagMatrix asks Flagsmith's Admin API for test identities and the experiment event counter: **0 identities, 0 events**, or the run fails |
+| **Result on the demo** | 13 versions, 10 pass, 3 fail: two planted cross-segment bugs (one UI, one in a Java backend), found in about 11 seconds |
+| **Reuse** | Docker: `saadsurve1702/flagmatrix` · npm: `npx flagmatrix` · agents: `npx skills add Saad-Surve/flagmatrix --skill flagmatrix-setup` or the Claude Code plugin · MIT |
+| **Quality** | 120 Node tests, a Java test suite for the shim, and the end-to-end demo run in CI on every pull request; merging to `main` publishes to Docker Hub and npm and redeploys the live demo |
+
+## How Flagsmith is used
+
+Every call below is in the code; nothing is mocked in the demo.
+
+**Reading Flagsmith to build the matrix** (Admin API, Organisation API key, read-only except the webhook)
+
+| Endpoint | What FlagMatrix does with it |
+| :--- | :--- |
+| `GET /organisations/`, `/projects/`, `/environments/?project=`, `/environments/{key}/` | Lets you pick the project and environment in the Studio or `flagmatrix init` |
+| `GET /projects/{id}/features/`, `/features/featurestates/?environment=` | Finds every flag, its type (boolean, multivariate, remote config) and default value |
+| `GET /projects/{id}/segments/` | Turns each segment's rules into a test customer, described in plain English |
+| `GET /features/feature-segments/?environment=&feature=` | Reads segment overrides and their priority, to know which segment wins |
+| `GET /environments/{key}/experiments/` | Finds running experiments, their variants, traffic weights and metrics, for the business-impact report |
+| `GET /environments/{key}/identities/?q=fm:` | After the run: proves no test identity was stored |
+| `GET /environments/{key}/warehouse-connections/` | Before and after the run: proves the experiment event counter (`total_events_received`) didn't move |
+| `GET`, `POST`, `PUT /environments/{key}/webhooks/` | Registers FlagMatrix's own signed webhook, only when you turn on automatic re-runs |
+
+**Evaluating flags during a run** (the SDK API, through the Safe Shim on :4001)
+
+| Endpoint | What happens |
+| :--- | :--- |
+| `POST /identities/` | Each version's identity `fm:<slot>:<user>` is evaluated as a **transient identity**, so Flagsmith stores nothing. `flagmatrix init` also uses this to check each generated test customer against Flagsmith's own segment evaluation |
+| `GET /flags/` | Environment flags, forced to the version's variant |
+| `POST /v1/events/`, `/analytics/flags/` | **Blocked** for test traffic, so experiments and analytics never see it. `metadata.experiment` is stripped from responses |
+| Any request naming an unknown slot | **409**, never forwarded. Real users' requests pass straight through |
+
+**Reacting to changes**
+
+| Flagsmith feature | Use |
+| :--- | :--- |
+| Environment webhook, `X-Flagsmith-Signature` (HMAC) | A flag change in Flagsmith triggers a debounced re-run of the affected app |
+
+**In the Crave demo**
+
+| Flagsmith feature | Use |
+| :--- | :--- |
+| Segments with priorities | `vip_beta` > `pro_members` > `free_metro_users`, overriding four flags |
+| Multivariate flag + experiment | `checkout_flow`: Classic 40 / Express sheet 40 / Split pay 20, metric `order_placed` |
+| JSON remote config | Delivery ETA, member discount, Split Pay rules, surge fee, read by a Java pricing service |
+| SDKs | `@flagsmith/flagsmith` in the browser (exposure and `order_placed` events), `flagsmith-nodejs` for server rendering, `flagsmith-java-client` in the pricing service |
+| Admin API writes (seeder) | Creates the organisation, project, segments, flags, segment overrides and priorities, experiment metric and warehouse connection, then starts the experiment |
+
 ## Why
 
 Three segments and one A/B/C test make **twelve different checkouts**. Twenty flags make **millions**. You only ever click through one or two of them.
